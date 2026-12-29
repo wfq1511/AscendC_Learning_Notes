@@ -384,17 +384,17 @@ flowchart LR
 - BF16 和 FP16 都是 **2 字节**，不是 4；FP32 才是 4。
 - INT4 是 **0.5 字节**，所以代码里搬运长度要 `>> 1`，内轴按 64 个元素对齐才够 32 字节。
 
-#### 附：十课课件（HTML 附件，点击可打开）
+#### 附：十课课件（在 lessons 文件夹，点击打开）
 
-课件是自包含的网页，和笔记放在同一目录。直接用浏览器打开即可翻页；里面的“提交作答”在学习会话之外不起作用，只当练习用。
+课件是自包含的网页，放在本仓库的 `lessons` 文件夹。用浏览器打开即可翻页；里面的“提交作答”在学习会话之外不起作用，只当练习用。
 
-1. [[Day29 昇腾课程 01 数据在芯片里怎么量.html|01 数据在芯片里怎么量]]
-2. [[Day29 昇腾课程 02 二进制与右移.html|02 二进制与右移：为什么 INT4 的长度要除以 2]]
-3. [[Day29 昇腾课程 03 芯片与封装.html|03 芯片与封装：die、单 die 的 A2 与双 die 的 A3]]
-4. [[Day29 昇腾课程 04 AI Core.html|04 AI Core：Cube 核与 Vector 核]]
-5. [[Day29 昇腾课程 05 HBM 与片上存储.html|05 HBM 与片上存储：GM、L2、L1、L0、UB]]
-6. [[Day29 昇腾课程 06 对齐与容量约束.html|06 对齐与容量约束：32B、512B 和 UB 的 1/3 规则]]
-7. [[Day29 昇腾课程 07 Cube 路径与 Vector 路径.html|07 Cube 路径与 Vector 路径]]
-8. [[Day29 昇腾课程 08 MTE 搬运引擎与流水线同步.html|08 MTE 搬运引擎与流水线同步]]
-9. [[Day29 昇腾课程 09 Vector 核的反量化.html|09 算子实战：Vector 核的反量化]]
-10. [[Day29 昇腾课程 10 Cube 核矩阵乘与两侧衔接.html|10 算子实战：Cube 核矩阵乘与两侧衔接]]
+1. [01 数据在芯片里怎么量](<lessons/01 数据在芯片里怎么量.html>)
+2. [02 二进制与右移：为什么 INT4 的长度要除以 2](<lessons/02 二进制与右移.html>)
+3. [03 芯片与封装：die、单 die 的 A2 与双 die 的 A3](<lessons/03 芯片与封装.html>)
+4. [04 AI Core：Cube 核与 Vector 核](<lessons/04 AI Core.html>)
+5. [05 HBM 与片上存储：GM、L2、L1、L0、UB](<lessons/05 HBM 与片上存储.html>)
+6. [06 对齐与容量约束：32B、512B 和 UB 的 1/3 规则](<lessons/06 对齐与容量约束.html>)
+7. [07 Cube 路径与 Vector 路径](<lessons/07 Cube 路径与 Vector 路径.html>)
+8. [08 MTE 搬运引擎与流水线同步](<lessons/08 MTE 搬运引擎与流水线同步.html>)
+9. [09 算子实战：Vector 核的反量化](<lessons/09 Vector 核的反量化.html>)
+10. [10 算子实战：Cube 核矩阵乘与两侧衔接](<lessons/10 Cube 核矩阵乘与两侧衔接.html>)
