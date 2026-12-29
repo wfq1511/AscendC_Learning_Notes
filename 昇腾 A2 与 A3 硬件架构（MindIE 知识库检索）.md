@@ -287,41 +287,7 @@ flowchart LR
 > [!tip] 怎么记
 > 自上而下依次是 L0 / UB → L1 → L2 → HBM：越靠上容量越小、速度越快、越靠近计算单元；越靠下容量越大、速度越慢。下表就按这个顺序排列。
 
-<div style="text-align:center;padding:8px 0;color:var(--text-muted);font-size:14px">↑ 越靠上：容量越小、速度越快、越靠近计算单元</div>
-<div style="display:flex;justify-content:center;gap:2%;margin:6px 0">
-  <div style="flex:0 0 34%;background:#7ee0b8;border:2px solid #3fb08a;border-radius:10px;padding:10px 8px;text-align:center;color:#06101f">
-    <b style="font-size:17px">L0A / L0B · L0C</b><br>
-    <span style="font-size:13px">各 64 KB · 128 KB</span><br>
-    <span style="font-size:12px;color:#1a2a44">每个 Cube 核私有</span>
-  </div>
-  <div style="flex:0 0 34%;background:#8fd3ff;border:2px solid #4a9fd8;border-radius:10px;padding:10px 8px;text-align:center;color:#06101f">
-    <b style="font-size:17px">UB</b><br>
-    <span style="font-size:13px">192 KB</span><br>
-    <span style="font-size:12px;color:#1a2a44">每个 Vector 核私有</span>
-  </div>
-</div>
-<div style="display:flex;justify-content:center;margin:6px 0">
-  <div style="flex:0 0 50%;background:#5aa9ff;border:2px solid #2f7fd0;border-radius:10px;padding:10px 8px;text-align:center;color:#06101f">
-    <b style="font-size:17px">L1（cbuf）</b><br>
-    <span style="font-size:13px">512 KB</span><br>
-    <span style="font-size:12px;color:#1a2a44">每个 Cube 核私有 · 矩阵乘的输入缓冲</span>
-  </div>
-</div>
-<div style="display:flex;justify-content:center;margin:6px 0">
-  <div style="flex:0 0 70%;background:#f0c060;border:2px solid #c8963a;border-radius:10px;padding:10px 8px;text-align:center;color:#06101f">
-    <b style="font-size:17px">L2</b><br>
-    <span style="font-size:13px">A3 每颗裸片约 64 MB</span><br>
-    <span style="font-size:12px;color:#1a2a44">整颗裸片的核共用</span>
-  </div>
-</div>
-<div style="display:flex;justify-content:center;margin:6px 0">
-  <div style="flex:0 0 92%;background:#f09060;border:2px solid #c8703a;border-radius:10px;padding:10px 8px;text-align:center;color:#06101f">
-    <b style="font-size:17px">HBM = GM</b><br>
-    <span style="font-size:13px">A2 32 / 64 GB · A3 两颗裸片合计 128 GB</span><br>
-    <span style="font-size:12px;color:#1a2a44">整颗裸片共用，不跨裸片 · 代码里的 GlobalTensor 指向这里</span>
-  </div>
-</div>
-<div style="text-align:center;padding:8px 0;color:var(--text-muted);font-size:14px">↓ 越靠下：容量越大、速度越慢、离计算越远</div>
+![存储金字塔](images/storage-pyramid.svg)
 
 > [!info]- 每一层的说明（点开看）
 > - **L0A / L0B**：各 64 KB，矩阵乘的两个输入；**L0C**：128 KB，矩阵乘的累加结果。AI Core 内，每个 Cube 核私有。
