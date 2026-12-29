@@ -5,7 +5,7 @@
 ## 内容
 
 - `昇腾 A2 与 A3 硬件架构（MindIE 知识库检索）.md`：总结笔记，Q1–Q13。前 12 条来自 MindIE-Agent 知识库检索与当天的追问，Q13 是各数据类型的每元素字节数。
-- `lessons/01–10 *.html`：十课课件（自包含网页，用浏览器打开）。课程顺序：
+- `lessons/01–10 *.html`：十课课件（自包含网页）。在线阅读：https://wfq1511.github.io/AscendC_Learning_Notes/ ，课程顺序：
   1. 数据在芯片里怎么量
   2. 二进制与右移
   3. 芯片与封装：die、单 die 的 A2 与双 die 的 A3

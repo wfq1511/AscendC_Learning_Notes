@@ -386,15 +386,15 @@ flowchart LR
 
 #### 附：十课课件（在 lessons 文件夹，点击打开）
 
-课件是自包含的网页，放在本仓库的 `lessons` 文件夹。用浏览器打开即可翻页；里面的“提交作答”在学习会话之外不起作用，只当练习用。
+课件是自包含的网页，放在本仓库的 `lessons` 文件夹，并通过 GitHub Pages 发布；下面的链接可以直接在浏览器里打开翻页。里面的“提交作答”在学习会话之外不起作用，只当练习用。
 
-1. [01 数据在芯片里怎么量](<lessons/01 数据在芯片里怎么量.html>)
-2. [02 二进制与右移：为什么 INT4 的长度要除以 2](<lessons/02 二进制与右移.html>)
-3. [03 芯片与封装：die、单 die 的 A2 与双 die 的 A3](<lessons/03 芯片与封装.html>)
-4. [04 AI Core：Cube 核与 Vector 核](<lessons/04 AI Core.html>)
-5. [05 HBM 与片上存储：GM、L2、L1、L0、UB](<lessons/05 HBM 与片上存储.html>)
-6. [06 对齐与容量约束：32B、512B 和 UB 的 1/3 规则](<lessons/06 对齐与容量约束.html>)
-7. [07 Cube 路径与 Vector 路径](<lessons/07 Cube 路径与 Vector 路径.html>)
-8. [08 MTE 搬运引擎与流水线同步](<lessons/08 MTE 搬运引擎与流水线同步.html>)
-9. [09 算子实战：Vector 核的反量化](<lessons/09 Vector 核的反量化.html>)
-10. [10 算子实战：Cube 核矩阵乘与两侧衔接](<lessons/10 Cube 核矩阵乘与两侧衔接.html>)
+1. [01 数据在芯片里怎么量](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/01%20%E6%95%B0%E6%8D%AE%E5%9C%A8%E8%8A%AF%E7%89%87%E9%87%8C%E6%80%8E%E4%B9%88%E9%87%8F.html)
+2. [02 二进制与右移：为什么 INT4 的长度要除以 2](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/02%20%E4%BA%8C%E8%BF%9B%E5%88%B6%E4%B8%8E%E5%8F%B3%E7%A7%BB.html)
+3. [03 芯片与封装：die、单 die 的 A2 与双 die 的 A3](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/03%20%E8%8A%AF%E7%89%87%E4%B8%8E%E5%B0%81%E8%A3%85.html)
+4. [04 AI Core：Cube 核与 Vector 核](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/04%20AI%20Core.html)
+5. [05 HBM 与片上存储：GM、L2、L1、L0、UB](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/05%20HBM%20%E4%B8%8E%E7%89%87%E4%B8%8A%E5%AD%98%E5%82%A8.html)
+6. [06 对齐与容量约束：32B、512B 和 UB 的 1/3 规则](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/06%20%E5%AF%B9%E9%BD%90%E4%B8%8E%E5%AE%B9%E9%87%8F%E7%BA%A6%E6%9D%9F.html)
+7. [07 Cube 路径与 Vector 路径](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/07%20Cube%20%E8%B7%AF%E5%BE%84%E4%B8%8E%20Vector%20%E8%B7%AF%E5%BE%84.html)
+8. [08 MTE 搬运引擎与流水线同步](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/08%20MTE%20%E6%90%AC%E8%BF%90%E5%BC%95%E6%93%8E%E4%B8%8E%E6%B5%81%E6%B0%B4%E7%BA%BF%E5%90%8C%E6%AD%A5.html)
+9. [09 算子实战：Vector 核的反量化](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/09%20Vector%20%E6%A0%B8%E7%9A%84%E5%8F%8D%E9%87%8F%E5%8C%96.html)
+10. [10 算子实战：Cube 核矩阵乘与两侧衔接](https://wfq1511.github.io/AscendC_Learning_Notes/lessons/10%20Cube%20%E6%A0%B8%E7%9F%A9%E9%98%B5%E4%B9%98%E4%B8%8E%E4%B8%A4%E4%BE%A7%E8%A1%94%E6%8E%A5.html)
