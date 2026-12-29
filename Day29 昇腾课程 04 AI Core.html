@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Core：Cube 核与 Vector 核</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  code{background:#0b0f18;padding:2px 6px;border-radius:6px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seg button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+  .big{font-size:28px;font-weight:700;color:var(--accent2)}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz input[type=text]{background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:160px}
+  .quiz textarea{width:100%;min-height:96px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .quiz button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  /* AI Core 图 */
+  .aic{display:flex;gap:10px;align-items:center;justify-content:center;margin:16px 0}
+  .unit{border-radius:10px;display:grid;place-items:center;text-align:center;font-size:13px;line-height:1.3;padding:10px}
+  .unit.cube{width:120px;height:84px;background:#2d5a8f;border:2px solid var(--accent)}
+  .unit.vec{width:84px;height:84px;background:#2d6a57;border:2px solid var(--accent2)}
+  .unit b{display:block;font-size:14px}
+  .aic .lbl{color:var(--muted);font-size:12px}
+  /* 型号选择 */
+  .sku{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:12px 0}
+  .coregrid{display:flex;gap:4px;flex-wrap:wrap;max-width:520px}
+  .c{width:16px;height:16px;border-radius:3px}
+  .c.aicube{background:#5aa9ff} .c.aivec{background:#7ee0b8} .c.off{background:#1b2335;border:1px solid #3a4660}
+  .legend{font-size:13px;color:var(--muted);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第四课 · A2 与 A3 的硬件组成</div>
+  <h1>AI Core：Cube 核与 Vector 核</h1>
+  <div class="card">
+    <p>上一课说 A3 一张卡里有 40–48 个“Cube 核”。这些核长什么样、分几种、怎么数？这一课讲清四件事：</p>
+    <div class="grid two">
+      <div class="card"><b>1. 一个 AI Core 里有什么</b><div class="muted">一个 Cube 单元 + 两个 Vector 单元</div></div>
+      <div class="card"><b>2. 各型号有多少个</b><div class="muted">910B2、910B3/B4、A3 的具体数字</div></div>
+      <div class="card"><b>3. 为什么必须运行时查询</b><div class="muted">核心数不是编译期常量</div></div>
+      <div class="card"><b>4. 两个容易混的接口</b><div class="muted"><code>GetBlockNum()</code> 和 <code>GetCoreNumAic()</code></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 AI Core 结构 -->
+<section class="slide" data-title="AI Core 结构">
+  <div class="kicker">01 · 一个 AI Core</div>
+  <h2>一个 AI Core = 1 个 Cube 单元 + 2 个 Vector 单元</h2>
+  <div class="card">
+    <div class="aic">
+      <div class="unit cube"><div><b>Cube 单元（AIC）</b>做矩阵乘<br>16×16×16 的脉动阵列</div></div>
+      <span class="lbl">+</span>
+      <div class="unit vec"><div><b>Vector 0</b><br>逐元素运算</div></div>
+      <div class="unit vec"><div><b>Vector 1</b><br>逐元素运算</div></div>
+    </div>
+    <div class="grid two">
+      <div class="card">
+        <p><b>Cube 单元</b>专门做矩阵乘累加（MMAD），是算力的主力。它用前面讲过的 L1、L0A/L0B、L0C 这一组缓冲。</p>
+      </div>
+      <div class="card">
+        <p><b>Vector 单元</b>做逐元素的运算：加、乘、比较、类型转换、规约。它用 UB 这块缓冲，反量化就是在它上做的。</p>
+      </div>
+    </div>
+    <p>因为每个 AI Core 固定是 1 : 2，所以只要知道一个数就能推出另一个：<b>AIV = 2 × AIC</b>。</p>
+  </div>
+</section>
+
+<!-- 3 各型号 -->
+<section class="slide" data-title="各型号核心数">
+  <div class="kicker">02 · 各型号有多少</div>
+  <h2>点型号，看一颗裸片上有多少核</h2>
+  <div class="card">
+    <div class="seg" id="skuSeg"></div>
+    <div class="coregrid" id="coreGrid"></div>
+    <div class="legend" id="skuLegend"></div>
+    <div style="margin-top:10px">Cube 核（AIC）<span class="big" id="aicN"></span>　Vector 核（AIV）<span class="big" id="aivN"></span></div>
+  </div>
+  <table>
+    <tr><th>型号</th><th>Cube 核（AIC）</th><th>Vector 核（AIV）</th><th>备注</th></tr>
+    <tr><td>910B2（A2）</td><td class="num">24</td><td class="num">48</td><td>单 die</td></tr>
+    <tr><td>910B3 / B4（A2）</td><td class="num">20</td><td class="num">40</td><td>单 die</td></tr>
+    <tr><td>910_93（A3，每颗裸片）</td><td class="num">20–24</td><td class="num">40–48</td><td>按 SKU 不同</td></tr>
+    <tr><td>910_93（A3，两颗合计）</td><td class="num">40–48</td><td class="num">80–96</td><td>上一课的“合计”</td></tr>
+  </table>
+  <p class="muted">vLLM-Ascend 的配置把 910B4 写成 32 个 Vector 核，与此表不一致，以真机为准。</p>
+</section>
+
+<!-- 4 运行时查询 -->
+<section class="slide" data-title="运行时查询">
+  <div class="kicker">03 · 为什么要查，不能写死</div>
+  <h2>核心数是平台事实，不是编译期常量</h2>
+  <div class="card">
+    <p>同一个算子会跑在 910B2、910B4、A3 等不同平台上，它们的核数不一样。代码里如果写死一个数，换一台机器就会出问题：</p>
+    <pre>// 错误：把 24 写死
+constexpr int USED_CORE = 24;   // 在 20 核的 910B4 上多出 4 个没核可用的任务
+                                // 在 24 核的机器上又没占满
+
+// 正确：在 host 侧查询，再通过 tiling 传给 kernel
+uint32_t usedCoreNum = PlatformAscendC::GetCoreNumAic();
+uint32_t usedVecNum  = PlatformAscendC::GetCoreNumAiv();</pre>
+    <p>知识库里把这叫“硬编码核心数是 A2/A3 带过来的缺陷”：写 20、24、40、48 都会在某个型号上出错。</p>
+  </div>
+  <div class="callout">记法：<b>核数要用 <code>GetCoreNumAic()</code> / <code>GetCoreNumAiv()</code> 在运行时问平台</b>，不要写进代码里。</div>
+</section>
+
+<!-- 5 GetBlockNum -->
+<section class="slide" data-title="GetBlockNum">
+  <div class="kicker">04 · 两个容易混的接口</div>
+  <h2><code>GetBlockNum()</code> 不是核心数</h2>
+  <div class="card">
+    <div class="grid two">
+      <div class="card">
+        <p><b><code>GetBlockNum()</code></b></p>
+        <p>这次启动一共派了多少个 block。它是“启动范围”，由你自己决定，可以比物理核少，也可能等于 1。</p>
+      </div>
+      <div class="card">
+        <p><b><code>GetCoreNumAic()</code> / <code>GetCoreNumAiv()</code></b></p>
+        <p>这颗芯片物理上有多少个核。它是“硬件事实”，和这次启动多少无关。</p>
+      </div>
+    </div>
+    <p>还有一个坑：在一个 Cube 和 Vector 混合的 kernel 里，<code>GetBlockNum()</code> 可以等于 1，但里面仍然有一个 Cube 单元和两个 Vector 单元。所以<b>不能</b>用 block 数反推 AIC/AIV 的组成。</p>
+    <pre>GetBlockNum()      // 启动范围：我派了几个 block
+GetBlockIdx()     // 我是第几个 block
+GetCoreNumAic()   // 硬件事实：有几个 Cube 核
+GetCoreNumAiv()   // 硬件事实：有几个 Vector 核</pre>
+  </div>
+  <div class="callout">grid 直接绑定到物理 AI Core 上。推荐用一维的 persistent grid（<code>grid_size ≤ 核数</code>）加一个 grid-stride 循环来遍历任务，而不是派远多于核数的 block。</div>
+</section>
+
+<!-- 6 回到算子 -->
+<section class="slide" data-title="回到算子">
+  <div class="kicker">05 · 回到那个算子</div>
+  <h2>内核里是怎么用核号的</h2>
+  <div class="card">
+    <pre>curBlockIdx_ = GetBlockIdx();
+
+cubeNDimIdx_ = curBlockIdx_ % tiling-&gt;cubeBlockDimN;   // Cube 核在 N 方向排第几列
+cubeMDimIdx_ = curBlockIdx_ / tiling-&gt;cubeBlockDimN;   // 在 M 方向排第几行
+vecKDimIdx_  = curBlockIdx_ / tiling-&gt;vecBlockDimN;   // Vector 核的 K 方向编号
+vecNDimIdx_  = curBlockIdx_ % tiling-&gt;vecBlockDimN;   // N 方向编号</pre>
+    <p>这段是 WeightQuantBatchMatmulV2 里的代码。每个核用 <code>GetBlockIdx()</code> 拿到自己的编号，再按 host 传下来的切分参数，算出自己负责输出的哪一块。</p>
+    <div class="step"><div class="n">1</div><div>host 侧先查询核数，决定 Cube 核分成几行几列、Vector 核分几组</div></div>
+    <div class="step"><div class="n">2</div><div>结果写进 tiling，传给 kernel</div></div>
+    <div class="step"><div class="n">3</div><div>每个核用 <code>GetBlockIdx()</code> 对号入座</div></div>
+  </div>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. Cube 单元和 Vector 单元的数量比是多少？（填“a:b”，如 1:2）</div>
+    <input type="text" id="q1" placeholder="填比">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 一颗 910B2 裸片上有多少个 Cube 单元（AIC）？</div>
+    <input type="text" id="q2" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 某个 A3 型号两颗裸片合计 48 个 Cube 核，每颗裸片有多少个？</div>
+    <input type="text" id="q3" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 要知道芯片物理上有多少个 Cube 核，应该调用哪个接口？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q4" value="A"> A. <code>GetBlockNum()</code></label>
+      <label><input type="radio" name="q4" value="B"> B. <code>GetBlockIdx()</code></label>
+      <label><input type="radio" name="q4" value="C"> C. <code>PlatformAscendC::GetCoreNumAic()</code></label>
+      <label><input type="radio" name="q4" value="D"> D. <code>GetBlockIdx() * 2</code></label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. <code>GetBlockNum()</code> 返回 1，能说明这张卡上只有一个 AI Core 吗？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. 能，block 数就是核数</label>
+      <label><input type="radio" name="q5" value="B"> B. 不能，它只表示这次启动派了 1 个 block</label>
+      <label><input type="radio" name="q5" value="C"> C. 能，说明另外的核坏了</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">6. 一颗 910B4 裸片上有多少个 Vector 单元（AIV）？</div>
+    <input type="text" id="q6" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">7. 用你自己的话解释：为什么算子代码里不能把核心数（比如 24）写死？</div>
+    <textarea id="q7" placeholder="提示：想想同一个算子会跑在哪些不同的芯片上…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')),cur=0,dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  /* 型号选择 */
+  var SKUS=[
+    {name:'910B2', aic:24, note:'A2，单 die。规格最高的 A2 型号。'},
+    {name:'910B3 / B4', aic:20, note:'A2，单 die，比 910B2 的核少。'},
+    {name:'910_93（每颗裸片）', aic:24, note:'A3 的每颗裸片按 SKU 有 20–24 个，这里画 24 的情况。'},
+    {name:'910_93（两颗合计）', aic:48, note:'两颗裸片加起来，就是规格表上看到的数。'}
+  ];
+  var seg=document.getElementById('skuSeg'), grid=document.getElementById('coreGrid');
+  SKUS.forEach(function(s,i){var b=document.createElement('button');b.textContent=s.name;b.onclick=function(){Array.prototype.forEach.call(seg.children,function(x){x.classList.remove('on');});b.classList.add('on');render(i);};seg.appendChild(b);});
+  function render(i){
+    var s=SKUS[i]; grid.innerHTML='';
+    var total=Math.max(s.aic,48);
+    for(var k=0;k<total;k++){
+      var d=document.createElement('span');
+      d.className='c '+(k<s.aic?'aicube':'off');
+      d.title=k<s.aic?'Cube 核':'（这颗芯片上没有）';
+      grid.appendChild(d);
+    }
+    document.getElementById('aicN').textContent=s.aic;
+    document.getElementById('aivN').textContent=s.aic*2;
+    document.getElementById('skuLegend').textContent=s.note;
+  }
+  seg.children[0].classList.add('on'); render(0);
+
+  function norm(s){return String(s==null?'':s).replace(/[\s,，]/g,'').replace(/[：]/,':');}
+  document.getElementById('submitBtn').onclick=function(){
+    var q4=(document.querySelector('input[name=q4]:checked')||{}).value||'';
+    var q5=(document.querySelector('input[name=q5]:checked')||{}).value||'';
+    var v1=norm(document.getElementById('q1').value), v2=document.getElementById('q2').value.trim(), v3=document.getElementById('q3').value.trim(), v6=document.getElementById('q6').value.trim();
+    var payload={lesson:'AI Core：Cube 核与 Vector 核', lessonId:'6e6c42c9-4017-43f0-99cb-b5fcaef3610c', items:[
+      {id:'q1',type:'determinate',topic:'AIC:AIV 数量比',expected:'1:2',actual:v1,correct:v1==='1:2'||v1==='1/2'},
+      {id:'q2',type:'determinate',topic:'910B2 的 AIC 数',expected:'24',actual:v2,correct:norm(v2)==='24'},
+      {id:'q3',type:'determinate',topic:'A3 每颗裸片的 AIC 数',expected:'24',actual:v3,correct:norm(v3)==='24'},
+      {id:'q4',type:'determinate',topic:'查询物理 Cube 核数的接口',expected:'C',actual:q4,correct:q4==='C'},
+      {id:'q5',type:'determinate',topic:'GetBlockNum 返回 1 的含义',expected:'B',actual:q5,correct:q5==='B'},
+      {id:'q6',type:'determinate',topic:'910B4 的 AIV 数',expected:'40',actual:v6,correct:norm(v6)==='40'},
+      {id:'q7',type:'subjective',topic:'为什么不能写死核心数',actual:document.getElementById('q7').value.trim()}
+    ]};
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.className='fb ok';msg.textContent='已提交，等待助教批改。';}catch(e){msg.className='fb no';msg.textContent='提交失败：'+e.message;}}
+    else{msg.className='fb no';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>

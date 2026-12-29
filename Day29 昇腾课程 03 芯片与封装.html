@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>芯片与封装：die、单 die 的 A2 与双 die 的 A3</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seg button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+  .big{font-size:28px;font-weight:700;color:var(--accent2)}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz input[type=text]{background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:160px}
+  .quiz textarea{width:100%;min-height:96px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .quiz button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  /* 封装示意图 */
+  .board{display:flex;justify-content:center;margin:14px 0}
+  .cardx{background:#243049;border:2px solid #4a5a7a;border-radius:16px;padding:14px 16px;min-width:260px}
+  .cardx .lbl{text-align:center;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .slot{display:flex;justify-content:center;gap:12px}
+  .die{width:96px;height:96px;border-radius:10px;background:linear-gradient(160deg,#2d6a8f,#1f4b6e);border:2px solid var(--accent);display:grid;place-items:center;text-align:center;font-size:13px;line-height:1.35;transition:.25s}
+  .die.dim{background:#1b2335;border-color:#3a4660;color:#5c6a84}
+  .die b{display:block;font-size:15px}
+  .link{align-self:center;color:var(--accent2);font-weight:700}
+  .hbm{display:flex;justify-content:center;gap:4px;margin-top:8px}
+  .hbm span{display:block;width:16px;height:8px;border-radius:2px;background:#7ee0b8}
+  .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:10px;font-size:14px}
+  .meta b{color:var(--accent2)}
+  /* 节点示意图 */
+  .node{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+  .pcard{width:54px;height:84px;border-radius:6px;background:#243049;border:1px solid #4a5a7a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .pdie{width:34px;height:26px;border-radius:4px;background:#2d6a8f;border:1px solid var(--accent)}
+  .pdie.one{height:60px}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第三课 · A2 与 A3 的硬件组成</div>
+  <h1>芯片与封装：die、单 die 的 A2 与双 die 的 A3</h1>
+  <div class="card">
+    <p>规格表里写着 A3 有“40–48 个 Cube 核、128 GB HBM”。这个数字比 A2 大了近一倍，是因为 A3 的芯片更大吗？<b>不是。</b>是因为它一张卡里装了<b>两颗</b>芯片。</p>
+    <p>这一课讲清三个词，以及它们带来的三个后果：</p>
+    <div class="grid two">
+      <div class="card"><b>die（裸片）</b><div class="muted">真正干活的芯片本体</div></div>
+      <div class="card"><b>封装（package）</b><div class="muted">包在外面的壳，做成一张卡</div></div>
+      <div class="card"><b>逻辑设备</b><div class="muted">软件眼里的“一张卡”</div></div>
+      <div class="card"><b>后果</b><div class="muted">规格是合计值；节点设备数翻倍；跨裸片要走链路</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 从晶圆到卡 -->
+<section class="slide" data-title="从晶圆到卡">
+  <div class="kicker">01 · 三个词</div>
+  <h2>从晶圆到一张加速卡</h2>
+  <div class="card">
+    <div class="step"><div class="n">1</div><div><b>晶圆</b>：一片硅片上同时刻出很多颗芯片的电路。</div></div>
+    <div class="step"><div class="n">2</div><div><b>die（裸片）</b>：从晶圆上切下来的<b>一颗</b>，能独立工作。AI Core、缓存、内存接口都在它上面。</div></div>
+    <div class="step"><div class="n">3</div><div><b>封装</b>：把一颗或几颗裸片装进同一个外壳，加上引脚和散热盖，做成一张可以插到服务器里的卡。</div></div>
+    <div class="step"><div class="n">4</div><div><b>逻辑设备</b>：驱动和操作系统里看到的“一个 NPU”。裸片之间如果各自独立，就各算一个。</div></div>
+  </div>
+  <div class="callout">关键点：<b>一张卡不等于一颗芯片</b>。封装里放几颗独立的裸片，系统里就有几个逻辑设备。</div>
+</section>
+
+<!-- 3 A2 -->
+<section class="slide" data-title="A2 单 die">
+  <div class="kicker">02 · Atlas A2（910B）</div>
+  <h2>A2：一张卡，一颗裸片</h2>
+  <div class="card">
+    <div class="board">
+      <div class="cardx">
+        <div class="lbl">A2 加速卡的封装</div>
+        <div class="slot"><div class="die"><b>die</b>AI Core<br>L2<br>HBM 接口</div></div>
+        <div class="hbm"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="meta">
+          <span>每卡裸片</span><b>1</b>
+          <span>每卡逻辑设备</span><b>1</b>
+          <span>Cube 核（AIC）</span><b>20–24（按型号）</b>
+          <span>HBM</span><b>32 或 64 GB</b>
+        </div>
+      </div>
+    </div>
+    <p>整卡的算力、缓存、内存都在这一颗裸片上，没有“跨裸片”的问题。8 张卡的服务器就是 8 个逻辑设备，编号 device 0 到 7。</p>
+    <pre>npu-smi 里看到：8 个设备，每个 device_id 对应一张卡</pre>
+  </div>
+</section>
+
+<!-- 4 A3 -->
+<section class="slide" data-title="A3 双 die">
+  <div class="kicker">03 · Atlas A3（910_93）</div>
+  <h2>A3：一张卡，两颗裸片</h2>
+  <div class="card">
+    <div class="board">
+      <div class="cardx">
+        <div class="lbl">A3 加速卡的封装（同一个外壳）</div>
+        <div class="slot">
+          <div class="die"><b>die 0</b>AI Core<br>L2 约 64 MB<br>HBM</div>
+          <div class="link">⇄</div>
+          <div class="die"><b>die 1</b>AI Core<br>L2 约 64 MB<br>HBM</div>
+        </div>
+        <div class="muted" style="text-align:center;margin-top:8px">⇄ 封装内的 die-to-die 高带宽链路</div>
+        <div class="meta">
+          <span>每卡裸片</span><b>2</b>
+          <span>每卡逻辑设备</span><b>2</b>
+          <span>Cube 核（AIC）</span><b>40–48 合计（每颗 20–24）</b>
+          <span>HBM</span><b>128 GB 合计</b>
+        </div>
+      </div>
+    </div>
+    <p>两颗裸片是同一代设计，各自有自己的一组 AI Core、自己的 L2 缓存、自己的内存。它们靠封装里的一条短链路互通，对外是一张卡，对系统是两个设备。</p>
+  </div>
+  <div class="callout">A3 不是“一颗更大的芯片”，而是“两张 A2 芯片装进一个壳”。所以规格表上的 40–48 核、128 GB，都是<b>两颗加起来</b>的数。</div>
+</section>
+
+<!-- 5 对比 -->
+<section class="slide" data-title="对比">
+  <div class="kicker">04 · 并排对比</div>
+  <h2>A2 与 A3 放在一起看</h2>
+  <table>
+    <tr><th>项目</th><th>Atlas A2（910B）</th><th>Atlas A3（910_93）</th></tr>
+    <tr><td>每卡裸片数</td><td>1</td><td><b>2</b></td></tr>
+    <tr><td>每卡逻辑设备</td><td>1</td><td><b>2</b></td></tr>
+    <tr><td>每节点 8 卡的设备数</td><td>8</td><td><b>16</b>（Phy-ID 0..15）</td></tr>
+    <tr><td>Cube 核 / Vector 核</td><td>910B2：24 / 48<br>910B3、B4：20 / 40</td><td>合计 40–48 / 80–96<br>（每颗裸片 20–24 / 40–48）</td></tr>
+    <tr><td>HBM</td><td>B2 64 GB HBM2e<br>B3/B4 64 或 32 GB HBM3e</td><td>合计 128 GB，聚合带宽约 1.6 TB/s<br>每裸片 L2 约 64 MB</td></tr>
+    <tr><td>同架构</td><td colspan="2">都是 <code>dav-c220</code>，同一套指令和编程模型</td></tr>
+    <tr><td>跨片通信</td><td>不涉及</td><td>走封装内 die-to-die 链路，<b>不共享 L2</b></td></tr>
+  </table>
+  <p class="muted">注：vLLM-Ascend 的配置里把 910B4 写成 32 个 Vector 核，与此表不一致，以真机查询为准。</p>
+</section>
+
+<!-- 6 三个后果 -->
+<section class="slide" data-title="三个后果">
+  <div class="kicker">05 · 这意味着什么</div>
+  <h2>双 die 带来的三个后果</h2>
+  <div class="card">
+    <div class="step"><div class="n">1</div><div><b>规格数字是“合计”。</b>说 A3 有 48 个 Cube 核，意思是两颗各 24。单颗裸片的能力和 A2 同一量级。</div></div>
+    <div class="step"><div class="n">2</div><div><b>软件按两颗芯片对待。</b>节点里 8 张 A3 卡要列 16 个设备，每个裸片有自己的网络地址，能被程序单独打开。按“8 张卡 8 个设备”写配置会出错。</div></div>
+    <div class="step"><div class="n">3</div><div><b>跨裸片不是免费的。</b>两颗裸片各有自己的 L2 和内存，一颗核去读另一颗裸片的数据，必须经过封装内的链路。所以切分计算时，尽量让数据留在本裸片上。</div></div>
+  </div>
+  <div class="board">
+    <div class="cardx">
+      <div class="lbl">一个节点：8 张 A3 卡</div>
+      <div class="node" id="node"></div>
+      <div class="meta"><span>物理卡</span><b>8</b><span>逻辑设备（die）</span><b>16</b><span>Phy-ID</span><b>0 … 15</b></div>
+    </div>
+  </div>
+  <p class="muted">A3 的好处是同一张卡里装进了两倍的算力和内存，而且两颗裸片靠得很近，适合低时延的专家并行（MC2 / SHMEM）。</p>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+  <p class="muted"><span class="tag sure">确定题</span>有标准答案。<span class="tag open">主观题</span>写下你的理解即可。</p>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 一张 Atlas A3（910_93）加速卡的封装里有几颗裸片？</div>
+    <input type="text" id="q1" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 一台装了 8 张 A3 卡的服务器，系统里一共有多少个逻辑设备？</div>
+    <input type="text" id="q2" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 规格表写“910_93 有 48 个 Cube 核”，这句话的意思是哪一项？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. 其中一颗裸片上有 48 个核</label>
+      <label><input type="radio" name="q3" value="B"> B. 两颗裸片合计 48 个，每颗 24 个</label>
+      <label><input type="radio" name="q3" value="C"> C. 一张卡上只有一半的核能同时用</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 一台装了 8 张 A2（910B）卡的服务器，系统里有多少个逻辑设备？</div>
+    <input type="text" id="q4" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. 为什么切分计算时要尽量让数据留在同一颗裸片上？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. 两颗裸片不共享 L2 和内存，跨片要经过封装内链路</label>
+      <label><input type="radio" name="q5" value="B"> B. 跨裸片的数据会被自动压缩</label>
+      <label><input type="radio" name="q5" value="C"> C. 每颗裸片只能访问一半的指令</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">6. 用你自己的话解释：为什么 A3 的规格数字比 A2 大了近一倍，却说它“不是一颗更大的芯片”？</div>
+    <textarea id="q6" placeholder="提示：从“封装里放了几颗”“规格是怎么统计的”说起…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')), cur=0, dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  /* 节点示意图：8 张 A3 卡，每张两颗 die */
+  var node=document.getElementById('node');
+  for(var c=0;c<8;c++){var pc=document.createElement('div');pc.className='pcard';pc.innerHTML='<div class="pdie"></div><div class="pdie"></div>';node.appendChild(pc);}
+
+  function norm(s){return String(s==null?'':s).replace(/[\s,，]/g,'');}
+  document.getElementById('submitBtn').onclick=function(){
+    var q3=(document.querySelector('input[name=q3]:checked')||{}).value||'';
+    var q5=(document.querySelector('input[name=q5]:checked')||{}).value||'';
+    var v1=document.getElementById('q1').value.trim(), v2=document.getElementById('q2').value.trim(), v4=document.getElementById('q4').value.trim();
+    var payload={
+      lesson:'芯片与封装：die、单 die 的 A2 与双 die 的 A3',
+      lessonId:'98177f4d-0bb9-45b1-a8a0-e228250d9d8c',
+      items:[
+        {id:'q1',type:'determinate',topic:'A3 每卡裸片数',expected:'2',actual:v1,correct:norm(v1)==='2'},
+        {id:'q2',type:'determinate',topic:'8 张 A3 卡的逻辑设备数',expected:'16',actual:v2,correct:norm(v2)==='16'},
+        {id:'q3',type:'determinate',topic:'48 个 Cube 核的含义',expected:'B',actual:q3,correct:q3==='B'},
+        {id:'q4',type:'determinate',topic:'8 张 A2 卡的逻辑设备数',expected:'8',actual:v4,correct:norm(v4)==='8'},
+        {id:'q5',type:'determinate',topic:'数据尽量留在本裸片的原因',expected:'A',actual:q5,correct:q5==='A'},
+        {id:'q6',type:'subjective',topic:'解释 A3 规格翻倍但不是更大芯片',actual:document.getElementById('q6').value.trim()}
+      ]
+    };
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.className='fb ok';msg.textContent='已提交，等待助教批改。';}catch(e){msg.className='fb no';msg.textContent='提交失败：'+e.message;}}
+    else{msg.className='fb no';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算子实战：Cube 核矩阵乘与两侧衔接</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0;line-height:1.6}
+  code{background:#0b0f18;padding:2px 6px;border-radius:6px}
+  .cm{color:#7a8aa5} .kw{color:#c792ea} .fn{color:#7ee0b8} .hl{background:#4a3b1f;border-radius:3px}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz textarea{width:100%;min-height:130px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+  /* 时间表 */
+  .tl{display:grid;grid-template-columns:84px 1fr;gap:6px;align-items:center;margin:12px 0}
+  .tl .name{font-size:13px;color:var(--muted);text-align:right}
+  .tl .track{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+  .cell{height:40px;border-radius:6px;border:1px solid var(--line);background:#0b0f18;font-size:12px;display:grid;place-items:center;text-align:center;padding:2px;transition:.2s;opacity:.55}
+  .cell.v{background:#2d6a57;border-color:#7ee0b8} .cell.c{background:#2d4a73;border-color:#5aa9ff} .cell.w{background:#3a2f1a;border-color:#f0c060;color:#f0c060} .cell.f{background:#3a2430;border-color:#c06060;color:#ff9a9a}
+  .cell.on{opacity:1;transform:scale(1.05)}
+  .tl .head{font-size:12px;color:var(--muted);text-align:center}
+  /* 全景 */
+  .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:14px 0}
+  .nd{border-radius:10px;padding:10px 12px;text-align:center;font-size:14px;font-weight:700;min-width:68px;border:2px solid var(--line);background:var(--card2);opacity:.45;transition:.2s}
+  .nd.gm{background:#2d4a73;border-color:#5aa9ff} .nd.cub{background:#2d6a57;border-color:#7ee0b8} .nd.on{opacity:1;transform:scale(1.06)}
+  .hp{font-size:12px;text-align:center;min-width:56px;padding:5px 6px;border-radius:8px;border:2px solid var(--line);background:var(--card2);opacity:.45;transition:.2s}
+  .hp.on{opacity:1;border-color:var(--warn);color:var(--warn);font-weight:700}
+  .hp small{display:block;font-size:10px;color:var(--muted)}
+  .seg{display:flex;gap:8px;margin:8px 0}
+  .seg button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .seg button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第十课 · 读懂一个算子（最后一课）</div>
+  <h1>算子实战：Cube 核矩阵乘与两侧衔接</h1>
+  <div class="card">
+    <p>上一课 Vector 把反量化后的权重写进了 workspace。这一课看 <b>Cube 核</b>怎么接手，以及两边怎么用 flag 和三块轮转的 workspace 流水衔接。Cube 的一句话：</p>
+    <div style="font-size:19px;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;background:var(--card2)"><b style="color:var(--accent2)">等 Vector 写好 → 从 workspace 读进 L1 → 和激活 x 做矩阵乘 → 结果写回 GM</b></div>
+    <p>学完这一课，你就能把整个算子从头到尾串起来，这是这门课的目标。</p>
+  </div>
+</section>
+
+<!-- 2 准备 -->
+<section class="slide" data-title="准备">
+  <div class="kicker">01 · 准备</div>
+  <h2>Cube 核开工前先拿到的两样东西</h2>
+  <div class="card">
+    <pre><span class="cm">// Init()，只有 Cube 核做这部分</span>
+<span class="kw">if</span> ASCEND_IS_AIC {
+    mmObj.<span class="fn">SetSubBlockIdx</span>(0);
+    mmObj.<span class="fn">Init</span>(&amp;this-&gt;tiling_-&gt;matmulTiling, this-&gt;pipe_);   <span class="cm">// ① 矩阵乘对象，按 host 传来的切分参数初始化</span>
+}</pre>
+    <div class="grid two">
+      <div class="card"><b>① <code>mmObj</code></b><div class="muted">类型是 <code>MatmulImpl</code>，CANN 封装好的矩阵乘。它内部把 MTE2 → MTE1 → MMAD → Fixpipe 整条 Cube 路径都管了，所以这段代码里看不到 L1、L0 的名字。</div></div>
+      <div class="card"><b>② <code>tiling</code></b><div class="muted">host 侧算好的切分参数：输出分成几块、每块多大、Cube 核排成几行几列。第四课讲过 <code>cubeNDimIdx_</code> / <code>cubeMDimIdx_</code> 就是从这里来的。</div></div>
+    </div>
+    <p class="muted">所以 Cube 这一侧的代码很短：不用自己写搬运和乘加，只要告诉 <code>mmObj</code>“A 是谁、B 是谁、结果写到哪”。</p>
+  </div>
+</section>
+
+<!-- 3 主循环 -->
+<section class="slide" data-title="主循环">
+  <div class="kicker">02 · 主循环</div>
+  <h2>ProcessCube：每块权重走一轮</h2>
+  <div class="card">
+    <pre><span class="cm">// custom.h</span>
+<span class="kw">for</span> (cubeNLoopIdx = 0; cubeNLoopIdx &lt; cubeSingleNLoop; cubeNLoopIdx++) {
+    <span class="hl">this-&gt;<span class="fn">WaitForVector</span>();</span>                              <span class="cm">// 等旗：Vector 把第 i 块写好了</span>
+    <span class="kw">if</span> (nOffset &lt; nSize &amp;&amp; 本核在网格里) {
+        <span class="fn">SetMatmulParams</span>(cubeNLoopIdx, aOffset, bOffset, nOffset);  <span class="cm">// 指定 A、B、bias、尾块大小</span>
+        <span class="hl">mmObj.<span class="fn">IterateAll</span>(this-&gt;yGlobal_[cOffset]);</span>     <span class="cm">// 内部：MTE2 → MTE1 → MMAD → Fixpipe</span>
+        mmObj.<span class="fn">End</span>();
+    }
+    <span class="kw">if</span> (cubeNLoopIdx &gt; 0)                    <span class="cm">// Cube 核之间的同步（让所有 Cube 核步调一致）</span>
+        this-&gt;<span class="fn">WaitFlagDevLocal</span>(SYNC_AIC_ONLY_ALL_FLAG);
+    <span class="kw">if</span> (cubeNLoopIdx + 1 &lt; cubeSingleNLoop)
+        <span class="fn">CrossCoreSetFlag</span>&lt;SYNC_MODE0, PIPE_FIX&gt;(SYNC_AIC_ONLY_ALL_FLAG);
+    <span class="kw">if</span> (cubeNLoopIdx + 2 &lt; cubeSingleNLoop)
+        <span class="hl">this-&gt;<span class="fn">NotifyVector</span>();</span>                        <span class="cm">// 举旗：两块前的那块 workspace 可以复用了</span>
+}</pre>
+    <p>四行关键的：等旗、设参数、算、举旗。下面分别看。</p>
+  </div>
+</section>
+
+<!-- 4 设参数 -->
+<section class="slide" data-title="设参数">
+  <div class="kicker">03 · 设参数</div>
+  <h2>SetMatmulParams：告诉矩阵乘 A 和 B 各是谁</h2>
+  <div class="card">
+    <pre>mmObj.<span class="fn">SetTensorA</span>(this-&gt;xGlobal_[aOffset], aTrans);       <span class="cm">// A = 激活 x，直接从 GM 读</span>
+mmObj.<span class="fn">SetTensorB</span>(this-&gt;weightCache_[(cubeNLoopIdx % WEIGHT_CACHE_COUNT) * weightCacheSizeAlign_ + bOffset], bTrans);
+                                                               <span class="cm">// B = 反量化后的权重，从 workspace 读</span>
+<span class="kw">if</span> (this-&gt;biasFlag_) mmObj.<span class="fn">SetBias</span>(this-&gt;biasGlobal_[nOffset]);
+mmObj.<span class="fn">SetTail</span>(mmSingleM, mmSingleN);                   <span class="cm">// 最后一块可能小一点</span></pre>
+    <div class="step" style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none">A</div>
+      <div><b>A 是激活 x</b>：原本就是 16 位，直接从 GM（HBM）读进 L1，不经过 Vector。</div>
+    </div>
+    <div class="step" style="display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none">B</div>
+      <div><b>B 是反量化后的权重</b>：上一课 Vector 写到 <code>weightCache_</code>（workspace，GM）里的那块。<code>cubeNLoopIdx % 3</code> 选出这一轮该用三块中的哪一块。</div>
+    </div>
+    <div class="step" style="display:flex;gap:10px;padding:8px 0">
+      <div style="width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none">y</div>
+      <div><b>结果写到 <code>yGlobal_[cOffset]</code></b>：这个核负责的输出块（第几行第几列由 <code>cubeMDimIdx_</code>、<code>cubeNDimIdx_</code> 决定）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 两侧衔接 -->
+<section class="slide" data-title="两侧衔接">
+  <div class="kicker">04 · 两侧衔接</div>
+  <h2>Vector 和 Cube 的时间表</h2>
+  <div class="card">
+    <p>点「一轮一轮看」，注意 flag 在什么时候举、什么时候等：</p>
+    <div class="tl">
+      <div class="name"></div>
+      <div class="track"><div class="head">第 0 轮</div><div class="head">第 1 轮</div><div class="head">第 2 轮</div><div class="head">第 3 轮</div><div class="head">第 4 轮</div></div>
+      <div class="name">Vector</div>
+      <div class="track" id="rowV"></div>
+      <div class="name">Cube</div>
+      <div class="track" id="rowC"></div>
+      <div class="name">flag</div>
+      <div class="track" id="rowF"></div>
+    </div>
+    <div class="seg"><button id="tlPlay">一轮一轮看</button><button class="ghost" id="tlReset">重来</button></div>
+    <div id="tlDesc" style="min-height:56px;font-size:15px"></div>
+    <table>
+      <tr><th>轮次</th><th>Vector 写到</th><th>Cube 读 from</th><th>workspace 块</th></tr>
+      <tr><td>0</td><td>块 0</td><td>（等）</td><td>0</td></tr>
+      <tr><td>1</td><td>块 1</td><td>块 0</td><td>1 / 0</td></tr>
+      <tr><td>2</td><td>块 2</td><td>块 1</td><td>2 / 1</td></tr>
+      <tr><td>3</td><td>块 0（复用）</td><td>块 2</td><td>0 / 2</td></tr>
+      <tr><td>4</td><td>块 1（复用）</td><td>块 0</td><td>1 / 0</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 6 全景 -->
+<section class="slide" data-title="全景">
+  <div class="kicker">05 · 全景</div>
+  <h2>整个算子从头到尾</h2>
+  <div class="card">
+    <div class="flow" id="flow"></div>
+    <div class="seg"><button id="flPlay">一步步走</button><button class="ghost" id="flReset">重来</button></div>
+    <div id="flDesc" style="min-height:48px;font-size:15px"></div>
+  </div>
+</section>
+
+<!-- 7 课程回顾 -->
+<section class="slide" data-title="课程回顾">
+  <div class="kicker">06 · 回顾</div>
+  <h2>十课走过的路</h2>
+  <table>
+    <tr><th>组</th><th>课</th><th>记一句话</th></tr>
+    <tr><td rowspan="2">基础铺垫</td><td>1 数据怎么量</td><td>元素数 = 字节数 ÷ 每元素字节数</td></tr>
+    <tr><td>2 二进制与右移</td><td><code>&gt;&gt; 1</code> 就是除以 2；INT4 两个打包进 1 字节</td></tr>
+    <tr><td rowspan="2">硬件组成</td><td>3 芯片与封装</td><td>A2 一卡一 die，A3 一卡两 die，规格是合计</td></tr>
+    <tr><td>4 AI Core</td><td>1 Cube + 2 Vector；核数运行时查，不写死</td></tr>
+    <tr><td rowspan="2">存储层级</td><td>5 HBM 与片上存储</td><td>UB 192 KB、L1 512 KB、L0 64/128 KB；能不往下搬就不搬</td></tr>
+    <tr><td>6 对齐与容量</td><td>UB/GM 按 32B，Cube 按 512B；UB 的 1/3 规则</td></tr>
+    <tr><td rowspan="2">数据通路</td><td>7 两条路径</td><td>Cube 和 Vector 之间没有直路，中间结果绕 GM</td></tr>
+    <tr><td>8 MTE 与流水线</td><td>MTE2 进、MTE1 在 Cube 内、MTE3 出、Fixpipe 从 L0C 出；总时间看最慢的线</td></tr>
+    <tr><td rowspan="2">读懂算子</td><td>9 Vector 侧</td><td>搬进 UB → 转 16 位 → (w + offset) × scale → 写到 workspace</td></tr>
+    <tr><td>10 Cube 侧</td><td>等旗 → 从 workspace 读进 L1 → 矩阵乘 → 举旗让 Vector 复用</td></tr>
+  </table>
+  <div class="callout">你的目标“能读懂并分析算子代码”到这一课就完成了。以后看别的 AscendC 算子，套路是一样的：先分清哪段是 Vector、哪段是 Cube，再给每段搬运标上 MTE，最后找 flag。</div>
+</section>
+
+<!-- 8 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>最后一次练习</h2>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. Cube 核在每一轮开始时，先做什么？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q1" value="A"> A. 直接做矩阵乘</label>
+      <label><input type="radio" name="q1" value="B"> B. <code>WaitForVector()</code>，等 Vector 举旗表示这一块写好了</label>
+      <label><input type="radio" name="q1" value="C"> C. 先把权重反量化</label>
+      <label><input type="radio" name="q1" value="D"> D. 先写 workspace</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 矩阵乘的 A 和 B 分别是什么？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q2" value="A"> A. A 是激活 x，B 是 workspace 里反量化后的权重</label>
+      <label><input type="radio" name="q2" value="B"> B. A 是权重，B 是激活 x</label>
+      <label><input type="radio" name="q2" value="C"> C. A 和 B 都是权重</label>
+      <label><input type="radio" name="q2" value="D"> D. A 是 scale，B 是 offset</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. <code>cubeNLoopIdx % WEIGHT_CACHE_COUNT</code>，当 cubeNLoopIdx = 4、WEIGHT_CACHE_COUNT = 3 时，用的是 workspace 的第几块？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. 第 4 块</label>
+      <label><input type="radio" name="q3" value="B"> B. 第 1 块（4 ÷ 3 余 1）</label>
+      <label><input type="radio" name="q3" value="C"> C. 第 3 块</label>
+      <label><input type="radio" name="q3" value="D"> D. 第 0 块</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. Cube 在第 i 轮调用 <code>NotifyVector()</code> 的条件是 <code>cubeNLoopIdx + 2 &lt; cubeSingleNLoop</code>，意思是？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q4" value="A"> A. 提前告诉 Vector：两块前的那块 workspace 已经用完，可以复用了</label>
+      <label><input type="radio" name="q4" value="B"> B. 告诉 Vector 算子结束了</label>
+      <label><input type="radio" name="q4" value="C"> C. 让 Vector 停下来等</label>
+      <label><input type="radio" name="q4" value="D"> D. 要求 Vector 再写两块</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. Cube 通知 Vector 的 flag 写的是 <code>CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_FIX&gt;</code>，为什么标 PIPE_FIX？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. 因为 Fixpipe 是最后一步，等它把结果写完，flag 才举起来</label>
+      <label><input type="radio" name="q5" value="B"> B. 因为 flag 本身由 Fixpipe 搬运</label>
+      <label><input type="radio" name="q5" value="C"> C. 因为 Vector 只认 Fixpipe</label>
+      <label><input type="radio" name="q5" value="D"> D. 没有特别含义</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">6. <code>mmObj.IterateAll()</code> 内部完成的搬运和计算顺序是？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q6" value="A"> A. MTE3 → Vector → MTE2</label>
+      <label><input type="radio" name="q6" value="B"> B. MTE2（GM→L1）→ MTE1（L1→L0）→ Cube 乘加（L0C）→ Fixpipe（L0C→GM）</label>
+      <label><input type="radio" name="q6" value="C"> C. Vector → Cube → MTE3</label>
+      <label><input type="radio" name="q6" value="D"> D. 只做乘加，不搬运</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">7. 用三到五句话，把这个算子完整地讲一遍：一份 INT4 权重从 HBM 出发到最终结果写回 GM，中间经过了哪些步骤，谁在干活，为什么要绕 workspace。</div>
+    <textarea id="q7" placeholder="提示：Vector 侧四步 → Cube 侧四步 → 为什么中间要经过 GM…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')),cur=0,dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  /* 时间表 */
+  var V=['写块 0','写块 1','写块 2','写块 0','写块 1'], C=['等旗','读块 0 算','读块 1 算','读块 2 算','读块 0 算'], F=['Vector 举旗','Cube 举旗(让复用块0)','Cube 举旗(块1)','Cube 举旗(块2)','…'];
+  var D=[
+    '<b>第 0 轮</b>：Vector 把反量化好的第 0 块写进 workspace 块 0，然后 <code>CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_MTE3&gt;</code> 举旗。Cube 在 <code>WaitForVector()</code> 里等，什么也不做。',
+    '<b>第 1 轮</b>：Cube 收到旗，从块 0 读进 L1 做矩阵乘。同时 Vector 已经在写块 1。两边第一次同时干活。',
+    '<b>第 2 轮</b>：Cube 读块 1；Vector 写块 2。Cube 算完第 0 块后调用 <code>NotifyVector()</code>（条件 cubeNLoopIdx + 2 &lt; 总轮数），告诉 Vector“块 0 可以复用了”。',
+    '<b>第 3 轮</b>：Cube 读块 2；Vector 回头复用块 0。此时 <code>WaitForCube()</code> 已经等到，所以 Vector 不会覆盖 Cube 还在用的块。',
+    '<b>第 4 轮</b>：循环继续，Vector 和 Cube 始终相差两块，谁也不用停下来等。六条流水线一直有活干。'
+  ];
+  function mkRow(id,arr,cls){var el=document.getElementById(id);el.innerHTML='';arr.forEach(function(t){var c=document.createElement('div');c.className='cell '+cls;c.textContent=t;el.appendChild(c);});}
+  mkRow('rowV',V,'v');mkRow('rowC',C,'c');mkRow('rowF',F,'w');
+  var t=-1;
+  function renderTl(){
+    ['rowV','rowC','rowF'].forEach(function(id){Array.prototype.forEach.call(document.getElementById(id).children,function(c,i){c.classList.toggle('on',i<=t);});});
+    document.getElementById('tlDesc').innerHTML=t<0?'点「一轮一轮看」开始。':D[t];
+  }
+  document.getElementById('tlPlay').onclick=function(){t++;if(t>4)t=0;renderTl();};
+  document.getElementById('tlReset').onclick=function(){t=-1;renderTl();};
+  renderTl();
+
+  /* 全景 */
+  var FLOW=[
+    {n:[{t:'HBM<br>INT4 权重',c:'gm'},{t:'UB',c:'cub'}],h:['MTE2<br>读进 UB'],d:'<b>Vector ①</b>：MTE2 把 INT4 权重从 HBM 读进 UB。'},
+    {n:[{t:'UB',c:'cub'},{t:'UB',c:'cub'}],h:['Vector<br>转 16 位 + (w+off)×scale'],d:'<b>Vector ②③</b>：Vector 把它转成 16 位，再做 (w + offset) × scale，全程留在 UB。'},
+    {n:[{t:'UB',c:'cub'},{t:'workspace<br>(GM)',c:'gm'}],h:['MTE3<br>写出'],d:'<b>Vector ④</b>：MTE3 把结果写到 workspace。因为 A2/A3 没有 UB → L1 的直路，必须先到 GM。'},
+    {n:[{t:'workspace<br>(GM)',c:'gm'},{t:'L1',c:'cub'}],h:['MTE2<br>Cube 读'],d:'<b>Cube ①</b>：Cube 等到 flag 后，MTE2 把这块权重从 workspace 读进 L1。'},
+    {n:[{t:'激活 x<br>(GM)',c:'gm'},{t:'L1',c:'cub'}],h:['MTE2<br>读进 L1'],d:'<b>Cube ②</b>：激活 x 也由 MTE2 从 GM 读进 L1。'},
+    {n:[{t:'L1',c:'cub'},{t:'L0A/L0B',c:'cub'}],h:['MTE1'],d:'<b>Cube ③</b>：MTE1 把 L1 的小块送进 L0A（x）和 L0B（权重）。'},
+    {n:[{t:'L0A/L0B',c:'cub'},{t:'L0C',c:'cub'}],h:['Cube<br>乘加'],d:'<b>Cube ④</b>：Cube 单元做乘加，结果累加在 L0C。'},
+    {n:[{t:'L0C',c:'cub'},{t:'GM<br>结果 y',c:'gm'}],h:['Fixpipe<br>写回'],d:'<b>Cube ⑤</b>：Fixpipe 把结果写回 GM 的 y。然后 Cube 举旗，让 Vector 复用两块前的 workspace。'}
+  ];
+  var flow=document.getElementById('flow'),fEls=[],hEls=[];
+  FLOW.forEach(function(s,i){
+    var n1=document.createElement('div');n1.className='nd '+s.n[0].c;n1.innerHTML=s.n[0].t;flow.appendChild(n1);fEls.push(n1);
+    var h=document.createElement('span');h.className='hp';h.innerHTML=s.h[0];flow.appendChild(h);hEls.push(h);
+    if(i===FLOW.length-1){var n2=document.createElement('div');n2.className='nd '+s.n[1].c;n2.innerHTML=s.n[1].t;flow.appendChild(n2);fEls.push(n2);}
+  });
+  var f=-1;
+  function renderF(){
+    fEls.forEach(function(e,i){e.classList.toggle('on',i<=f+1&&f>=0);});
+    hEls.forEach(function(e,i){e.classList.toggle('on',i<=f);});
+    document.getElementById('flDesc').innerHTML=f<0?'点「一步步走」开始。':FLOW[f].d;
+  }
+  document.getElementById('flPlay').onclick=function(){f++;if(f>=FLOW.length)f=0;renderF();};
+  document.getElementById('flReset').onclick=function(){f=-1;renderF();};
+  renderF();
+
+  function v(n){var r=document.querySelector('input[name='+n+']:checked');return r?r.value:'';}
+  document.getElementById('submitBtn').onclick=function(){
+    var payload={lesson:'算子实战：Cube 核矩阵乘与两侧衔接',lessonId:'45371197-e49b-455d-aadf-efc2502c45e1',items:[
+      {id:'q1',type:'determinate',topic:'Cube 每轮开始先做什么',expected:'B',actual:v('q1'),correct:v('q1')==='B'},
+      {id:'q2',type:'determinate',topic:'矩阵乘的 A 和 B',expected:'A',actual:v('q2'),correct:v('q2')==='A'},
+      {id:'q3',type:'determinate',topic:'第 4 轮用哪块 workspace',expected:'B',actual:v('q3'),correct:v('q3')==='B'},
+      {id:'q4',type:'determinate',topic:'NotifyVector 的时机与含义',expected:'A',actual:v('q4'),correct:v('q4')==='A'},
+      {id:'q5',type:'determinate',topic:'Cube 举旗标 PIPE_FIX 的原因',expected:'A',actual:v('q5'),correct:v('q5')==='A'},
+      {id:'q6',type:'determinate',topic:'IterateAll 内部的顺序',expected:'B',actual:v('q6'),correct:v('q6')==='B'},
+      {id:'q7',type:'subjective',topic:'完整讲述整个算子',actual:document.getElementById('q7').value.trim()}
+    ]};
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.className='fb ok';msg.textContent='已提交，等待助教批改。';}catch(e){msg.className='fb no';msg.textContent='提交失败：'+e.message;}}
+    else{msg.className='fb no';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>

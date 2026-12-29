@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据在芯片里怎么量：位、字节、KB 与元素个数</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#171e2e; --card2:#1d2638; --line:#2b3650;
+    --text:#e8ecf4; --muted:#9aa6bb; --accent:#5aa9ff; --accent2:#7ee0b8;
+    --warn:#ffcc66; --bad:#ff8080; --good:#7ee0b8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  .formula{font-size:20px;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;background:var(--card2);margin:12px 0}
+  .formula b{color:var(--accent2)}
+  .bits{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+  .bit{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:16px;background:var(--card2);border:1px solid var(--line);transition:.2s}
+  .bit.hi{background:var(--accent);color:#06101f;border-color:var(--accent)}
+  .bit.lo{background:var(--card2);color:var(--muted)}
+  .label{font-size:13px;color:var(--muted);margin-right:6px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seg button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+  .big{font-size:28px;font-weight:700;color:var(--accent2)}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz input[type=text],.quiz input[type=number]{background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:160px}
+  .quiz textarea{width:100%;min-height:90px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .quiz button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)}
+  .fb.no{color:var(--bad)}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)}
+  .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .ladder{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center;font-size:15px}
+  .ladder b{font-variant-numeric:tabular-nums;color:var(--accent2)}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第一课 · 基础铺垫</div>
+  <h1>数据在芯片里怎么量：位、字节、KB 与元素个数</h1>
+  <div class="card">
+    <p>昇腾芯片的规格书和算子代码里到处都是这样的句子：</p>
+    <pre>UB 容量 192 KB
+int4 场景下，数据长度需要除 2
+originWeightSize = originWeightSize &gt;&gt; 1</pre>
+    <p>要看懂它们，只需要三个工具：</p>
+    <div class="grid two">
+      <div class="card"><b>1. 位和字节</b><div class="muted">数据在芯片里的最小计量单位</div></div>
+      <div class="card"><b>2. KB、MB、GB</b><div class="muted">容量单位的阶梯</div></div>
+      <div class="card"><b>3. 一条除法</b><div class="muted">从字节数算出能装多少个元素</div></div>
+      <div class="card"><b>顺带</b><div class="muted">INT4 为什么“除以 2”（下一课展开）</div></div>
+    </div>
+  </div>
+  <p class="muted">本课学完，你能自己算出：一块 192 KB 的 UB，用 FP16 能装 98,304 个数。点「下一页」开始。</p>
+</section>
+
+<!-- 2 位与字节 -->
+<section class="slide" data-title="位与字节">
+  <div class="kicker">01 · 最小单位</div>
+  <h2>位（bit）和字节（Byte）</h2>
+  <div class="card">
+    <p><b>位</b>是芯片里信息的最小单位：一个 0 或一个 1。</p>
+    <p><b>字节</b>是 8 个位打包在一起，是计量容量和搬运长度的常用单位。</p>
+    <div class="formula"><b>1 字节 = 8 位</b></div>
+    <div class="bits" id="byteBits"></div>
+    <div><span class="label">点亮位来观察：每个字节可以表示 0 到 255 之间的一个数，</span><span id="byteVal" class="big">0</span></div>
+    <p class="muted">提示：右移运算符 <code>&gt;&gt;</code> 操作的就是这些位，下一课细讲。</p>
+  </div>
+</section>
+
+<!-- 3 位宽 -->
+<section class="slide" data-title="位宽">
+  <div class="kicker">02 · 每个数据占几位</div>
+  <h2>位宽：一个数要占几个字节</h2>
+  <div class="card">
+    <p>芯片里的数有很多种类型（dtype）。类型决定了它用几个位来存，也就是占几个字节。点下面的类型，看一个数占掉的格子：</p>
+    <div class="seg" id="dtypeSeg"></div>
+    <div class="bits" id="dtypeBits"></div>
+    <div>FP32 <span id="dtypeBytes" class="big"></span></div>
+    <div class="muted" id="dtypeNote"></div>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <p><b>浮点</b>：能表示小数。FP32 精度高、占 4 字节；FP16/BF16 省一半。</p>
+      <p><b>整数</b>：INT8 占 1 字节；INT4 只占半个字节，所以总是两个一组打包进 1 字节。</p>
+    </div>
+    <div class="callout">INT4 不能单独占空间：最小的搬运单位是 1 字节，两个 INT4 正好填满。这就是算子代码里 INT4 的长度要除以 2 的根源。</div>
+  </div>
+</section>
+
+<!-- 4 单位阶梯 -->
+<section class="slide" data-title="容量单位">
+  <div class="kicker">03 · 单位阶梯</div>
+  <h2>字节怎么变成 KB、MB、GB</h2>
+  <div class="card">
+    <p>每上一级，乘 <b>1024</b>（也就是 2<sup>10</sup>）。因为内存和缓存的容量都是 2 的整数次方，用 1024 换算最整齐。</p>
+    <div class="ladder">
+      <span>1 KB</span><span><b>1024</b> 字节</span>
+      <span>1 MB</span><span><b>1024</b> KB = <b>1,048,576</b> 字节</span>
+      <span>1 GB</span><span><b>1024</b> MB ≈ <b>10.7 亿</b> 字节</span>
+    </div>
+    <div class="formula">KB = 字节数 <b>÷ 1024</b>　　字节数 = KB <b>× 1024</b></div>
+  </div>
+  <div class="quiz" data-answer="32">
+    <div class="q">小题：32,768 字节是多少 KB？</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+  <div class="quiz" data-answer="196608">
+    <div class="q">小题：192 KB 是多少字节？</div>
+    <input type="text" placeholder="填数字（可以用计算器）"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+  <p class="muted">注：硬盘厂商的 KB、GB 有时按 1000 算，所以买来的硬盘显示得会小一点。芯片上的 UB、HBM 一律按 1024 算。</p>
+</section>
+
+<!-- 5 核心公式 -->
+<section class="slide" data-title="核心公式">
+  <div class="kicker">04 · 一条除法</div>
+  <h2>一段存储能装多少个元素</h2>
+  <div class="card">
+    <div class="formula">元素个数 = 总字节数 <b>÷</b> 每个元素的字节数</div>
+    <div class="step"><div class="n">1</div><div>先把容量换成字节数：192 KB × 1024 = <b>196,608</b> 字节</div></div>
+    <div class="step"><div class="n">2</div><div>看每个元素占几字节：FP16 是 2 字节</div></div>
+    <div class="step"><div class="n">3</div><div>相除：196,608 ÷ 2 = <b>98,304</b> 个</div></div>
+  </div>
+  <div class="card">
+    <p>拖动滑块或点类型，自己验算一遍：</p>
+    <div class="seg" id="ubSeg"></div>
+    <input type="range" id="ubKb" min="1" max="1024" value="192">
+    <div>容量：<span id="ubKbLabel" class="big">192 KB</span>　元素个数：<span id="ubCount" class="big"></span></div>
+  </div>
+  <table>
+    <tr><th>类型</th><th>每元素字节数</th><th>192 KB 里能装</th></tr>
+    <tr><td>INT8 / FP8</td><td class="num">1</td><td class="num">196,608</td></tr>
+    <tr><td>FP16 / BF16</td><td class="num">2</td><td class="num">98,304</td></tr>
+    <tr><td>FP32</td><td class="num">4</td><td class="num">49,152</td></tr>
+    <tr><td>INT4</td><td class="num">0.5</td><td class="num">393,216</td></tr>
+  </table>
+  <p class="muted">INT4 一行就是“两个打包进 1 字节”的直接结果：每元素字节数是 0.5，除下来个数翻倍。</p>
+</section>
+
+<!-- 6 用在代码里 -->
+<section class="slide" data-title="用进代码里">
+  <div class="kicker">05 · 用进代码里</div>
+  <h2>回到那段算子代码</h2>
+  <div class="card">
+    <pre>int64_t originWeightSize = weightShape * sizeof(wType);
+if constexpr (IsSameType&lt;wType, int4b_t&gt;.value) {
+    originWeightSize = originWeightSize &gt;&gt; 1;
+}</pre>
+    <p>按今天的工具读：</p>
+    <div class="step"><div class="n">1</div><div><code>weightShape</code> 是权重元素的个数，<code>sizeof(wType)</code> 是每个元素的字节数，相乘得到字节数</div></div>
+    <div class="step"><div class="n">2</div><div>如果是 INT4 类型，字节数减半（<code>&gt;&gt; 1</code> 等于除以 2）</div></div>
+    <div class="step"><div class="n">3</div><div>结果就是缓冲区需要分配的字节数</div></div>
+  </div>
+  <div class="quiz" data-answer="24576">
+    <div class="q">小题：有 49,152 个 INT4 权重，实际占多少字节？</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+  <div class="quiz" data-answer="24">
+    <div class="q">小题：这些权重占多少 KB？（保留整数，直接除以 1024）</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+  <div class="callout">反过来想：把这些 INT4 还原成 FP16 再计算，就变成 49,152 × 2 = 98,304 字节 = 96 KB。UB 总共 192 KB，一下子用掉一半。这就是 W4 “省显存却费 UB”的原因。</div>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+  <p class="muted"><span class="tag sure">确定题</span>有标准答案，提交后由助教批改。<span class="tag open">主观题</span>没有标准答案，写下你的想法即可。</p>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 1 KB 等于多少字节？</div>
+    <input type="text" id="q1" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 一块 192 KB 的 UB，用 FP32（每个 4 字节）能装多少个元素？</div>
+    <input type="text" id="q2" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 一个形状为 [64, 64] 的 INT8 数据块，占多少 KB？</div>
+    <input type="text" id="q3" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 下面三个容量，从大到小排列正确的是哪一项？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q4" value="A"> A. 1 MB ＞ 1000 KB ＞ 1,000,000 字节</label>
+      <label><input type="radio" name="q4" value="B"> B. 1000 KB ＞ 1 MB ＞ 1,000,000 字节</label>
+      <label><input type="radio" name="q4" value="C"> C. 1 MB ＞ 1,000,000 字节 ＞ 1000 KB</label>
+      <label><input type="radio" name="q4" value="D"> D. 三者一样大</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">5. 用你自己的话解释：为什么 INT4 数据在算子代码里搬运时，长度要除以 2？（一两句话即可）</div>
+    <textarea id="q5" placeholder="写下你的理解…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var cur = 0;
+  var dots = document.getElementById('dots');
+  slides.forEach(function(s,i){
+    var d = document.createElement('span');
+    d.className = 'dot' + (i===0?' on':'');
+    d.title = s.getAttribute('data-title') || ('第'+(i+1)+'页');
+    d.onclick = function(){ go(i); };
+    dots.appendChild(d);
+  });
+  function go(i){
+    cur = Math.max(0, Math.min(slides.length-1, i));
+    slides.forEach(function(s,j){ s.classList.toggle('on', j===cur); });
+    Array.prototype.forEach.call(dots.children, function(d,j){ d.classList.toggle('on', j===cur); });
+    document.getElementById('pager').textContent = (cur+1)+' / '+slides.length;
+    document.getElementById('prevBtn').disabled = cur===0;
+    document.getElementById('nextBtn').disabled = cur===slides.length-1;
+    window.scrollTo(0,0);
+  }
+  document.getElementById('prevBtn').onclick = function(){ go(cur-1); };
+  document.getElementById('nextBtn').onclick = function(){ go(cur+1); };
+  document.addEventListener('keydown', function(e){
+    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.key==='ArrowRight') go(cur+1);
+    if(e.key==='ArrowLeft') go(cur-1);
+  });
+  go(0);
+
+  /* ---- 位与字节演示 ---- */
+  var bitStates = new Array(8).fill(0);
+  var bitsBox = document.getElementById('byteBits');
+  var bitEls = [];
+  for(var b=0;b<8;b++){
+    (function(idx){
+      var el = document.createElement('div');
+      el.className='bit lo'; el.textContent='0'; el.title='第'+(idx+1)+'位，点击切换';
+      el.onclick = function(){ bitStates[idx]^=1; renderByte(); };
+      bitsBox.appendChild(el); bitEls.push(el);
+    })(b);
+  }
+  function renderByte(){
+    var v=0;
+    for(var i=0;i<8;i++){
+      var on = bitStates[i]===1;
+      bitEls[i].textContent = on?'1':'0';
+      bitEls[i].className = 'bit ' + (on?'hi':'lo');
+      if(on) v += (1<<i);
+    }
+    document.getElementById('byteVal').textContent = v;
+  }
+  renderByte();
+
+  /* ---- 位宽演示 ---- */
+  var dtypes = [
+    {name:'INT4',  bytes:0.5, bits:4,  note:'4 个位，半个字节。总是两个一组打包进 1 字节。'},
+    {name:'INT8',  bytes:1,   bits:8,  note:'8 个位，1 字节。范围 −128 到 127。'},
+    {name:'FP16',  bytes:2,   bits:16, note:'16 个位，2 字节。能表示小数，范围和精度都比 FP32 小。'},
+    {name:'BF16',  bytes:2,   bits:16, note:'也是 16 个位。和 FP16 的区别在于位怎么分配给范围和精度。'},
+    {name:'FP32',  bytes:4,   bits:32, note:'32 个位，4 字节。科学计算常用的精度。'}
+  ];
+  var dSeg = document.getElementById('dtypeSeg');
+  var dBits = document.getElementById('dtypeBits');
+  dtypes.forEach(function(d,i){
+    var btn = document.createElement('button'); btn.textContent=d.name;
+    btn.onclick = function(){
+      Array.prototype.forEach.call(dSeg.children,function(x){x.classList.remove('on');});
+      btn.classList.add('on'); renderDtype(i);
+    };
+    dSeg.appendChild(btn);
+  });
+  function renderDtype(i){
+    var d = dtypes[i];
+    dBits.innerHTML='';
+    var total = Math.round(d.bytes*2)*4; /* 用 4 位一格显示，半字节可见 */
+    for(var k=0;k<total;k++){
+      var el=document.createElement('div');
+      el.className='bit ' + (k<d.bits?'hi':'lo'); el.textContent = k<d.bits?'●':'';
+      dBits.appendChild(el);
+    }
+    var half = (d.bytes % 1 !== 0);
+    document.getElementById('dtypeBytes').textContent = half ? '0.5 字节（半个字节）' : d.bytes+' 字节';
+    document.getElementById('dtypeNote').textContent = d.note;
+  }
+  dSeg.children[2].click();
+
+  /* ---- UB 容量演示 ---- */
+  var ubTypes = [{name:'INT8',b:1},{name:'INT4',b:0.5},{name:'FP16 / BF16',b:2},{name:'FP32',b:4}];
+  var ubSeg = document.getElementById('ubSeg');
+  var ubBytes = 2, ubIdx = 2;
+  ubTypes.forEach(function(t,i){
+    var btn=document.createElement('button'); btn.textContent=t.name;
+    btn.onclick=function(){ ubIdx=i; ubBytes=t.b;
+      Array.prototype.forEach.call(ubSeg.children,function(x){x.classList.remove('on');});
+      btn.classList.add('on'); renderUb(); };
+    ubSeg.appendChild(btn);
+  });
+  var ubKb = document.getElementById('ubKb');
+  ubKb.oninput = renderUb;
+  function fmt(n){ return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function renderUb(){
+    var kb = +ubKb.value;
+    var count = kb*1024/ubBytes;
+    document.getElementById('ubKbLabel').textContent = fmt(kb)+' KB';
+    document.getElementById('ubCount').textContent = fmt(count)+' 个';
+  }
+  ubSeg.children[ubIdx].classList.add('on'); renderUb();
+
+  /* ---- 页内即时小题 ---- */
+  function norm(s){ return String(s==null?'':s).replace(/[\s,，]/g,''); }
+  document.querySelectorAll('.quiz[data-answer]').forEach(function(q){
+    var input = q.querySelector('input');
+    var btn = q.querySelector('button');
+    var fb = q.querySelector('.fb');
+    function check(){
+      var ok = norm(input.value) === norm(q.getAttribute('data-answer'));
+      fb.className = 'fb ' + (ok?'ok':'no');
+      fb.textContent = ok ? '答对了。' : '还不对，再想想：用上面的公式算一遍。';
+      record['inst_'+q.querySelector('.q').textContent.slice(0,12)] = {given: input.value, correct: ok};
+    }
+    btn.onclick = check;
+    input.addEventListener('keydown', function(e){ if(e.key==='Enter') check(); });
+  });
+
+  /* ---- 提交 ---- */
+  var record = { instant: {} };
+  var answers = [
+    {id:'q1', expected:'1024'},
+    {id:'q2', expected:'49152'},
+    {id:'q3', expected:'4'}
+  ];
+  document.getElementById('submitBtn').onclick = function(){
+    var payload = {
+      lesson: '数据在芯片里怎么量：位、字节、KB 与元素个数',
+      lessonId: '0b391e6c-3d8a-4a36-b37e-8877fbdb2bfa',
+      items: [
+        {id:'q1', type:'determinate', topic:'1 KB 等于多少字节', expected:'1024', actual: document.getElementById('q1').value.trim(), correct: norm(document.getElementById('q1').value)==='1024'},
+        {id:'q2', type:'determinate', topic:'192 KB 的 UB 用 FP32 能装多少个元素', expected:'49152', actual: document.getElementById('q2').value.trim(), correct: norm(document.getElementById('q2').value)==='49152'},
+        {id:'q3', type:'determinate', topic:'[64, 64] 的 INT8 数据块占多少 KB', expected:'4', actual: document.getElementById('q3').value.trim(), correct: norm(document.getElementById('q3').value)==='4'},
+        {id:'q4', type:'determinate', topic:'1 MB、1000 KB、1,000,000 字节的大小排序', expected:'A', actual: (document.querySelector('input[name=q4]:checked')||{}).value||'', correct: ((document.querySelector('input[name=q4]:checked')||{}).value)==='A'},
+        {id:'q5', type:'subjective', topic:'用自己的话解释 INT4 搬运长度为何除以 2', actual: document.getElementById('q5').value.trim()}
+      ],
+      instantResults: record.instant
+    };
+    if(window.DVS && typeof window.DVS.submit === 'function'){
+      try{
+        window.DVS.submit(payload);
+        document.getElementById('submitMsg').className='fb ok';
+        document.getElementById('submitMsg').textContent='已提交，等待助教批改。';
+      }catch(e){
+        document.getElementById('submitMsg').className='fb no';
+        document.getElementById('submitMsg').textContent='提交失败：'+e.message;
+      }
+    }else{
+      document.getElementById('submitMsg').className='fb no';
+      document.getElementById('submitMsg').textContent='当前是只读预览，没有提交通道。';
+    }
+  };
+})();
+</script>
+</body>
+</html>

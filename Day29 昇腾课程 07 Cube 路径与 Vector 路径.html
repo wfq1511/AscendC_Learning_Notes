@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube 路径与 Vector 路径</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  code{background:#0b0f18;padding:2px 6px;border-radius:6px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seg button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+  .big{font-size:28px;font-weight:700;color:var(--accent2)}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz textarea{width:100%;min-height:96px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  /* 通路图 */
+  .path{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+  .node{border-radius:10px;padding:10px 12px;text-align:center;font-size:14px;font-weight:700;min-width:76px;border:2px solid var(--line);background:var(--card2);transition:.25s;opacity:.5}
+  .node small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+  .node.gm{background:#2d4a73;border-color:#5aa9ff}
+  .node.cub{background:#2d6a57;border-color:#7ee0b8}
+  .node.on{opacity:1;transform:scale(1.06);box-shadow:0 0 12px rgba(255,255,255,.25)}
+  .node.hot{border-color:var(--warn);box-shadow:0 0 12px rgba(255,204,102,.6)}
+  .hop{font-size:13px;color:var(--muted);text-align:center;min-width:52px;transition:.25s;opacity:.5}
+  .hop.on{opacity:1;color:var(--accent2);font-weight:700}
+  .xmark{color:var(--bad);font-weight:700}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第七课 · 数据通路</div>
+  <h1>Cube 路径与 Vector 路径</h1>
+  <div class="card">
+    <p>前面认识了存储的各层，这一课讲数据<b>按什么顺序</b>经过它们。在 A2/A3 上，Cube 和 Vector 各有一条固定的路，互不相通：</p>
+    <div class="grid two">
+      <div class="card"><b>Cube 路径</b><pre>GM → L1 → L0A/L0B → L0C → GM</pre><div class="muted">算矩阵乘</div></div>
+      <div class="card"><b>Vector 路径</b><pre>GM → UB → V → UB → GM</pre><div class="muted">做逐元素运算</div></div>
+    </div>
+    <p>两条路之间没有直接通道。所以一个算子如果既要矩阵乘、又要逐元素运算，中间结果必须先写回 GM 绕一圈。这就是这一课最重要的结论。</p>
+  </div>
+</section>
+
+<!-- 2 Cube 路径 -->
+<section class="slide" data-title="Cube 路径">
+  <div class="kicker">01 · Cube 路径</div>
+  <h2>矩阵乘的数据走哪几步</h2>
+  <div class="card">
+    <div class="path" id="cubePath"></div>
+    <div class="seg"><button id="cubePlay">逐步演示</button><button id="cubeReset">重来</button></div>
+    <div id="cubeDesc" style="min-height:48px;font-size:15px"></div>
+    <table>
+      <tr><th>步骤</th><th>从哪到哪</th><th>谁在搬或算</th></tr>
+      <tr><td>1</td><td>GM → L1</td><td>搬运引擎，把矩阵块读进来</td></tr>
+      <tr><td>2</td><td>L1 → L0A / L0B</td><td>搬运引擎，送进矩阵乘的输入口</td></tr>
+      <tr><td>3</td><td>L0A/L0B → L0C</td><td>Cube 单元做乘加，结果累加在 L0C</td></tr>
+      <tr><td>4</td><td>L0C → GM</td><td>Fixpipe 把结果写回</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 3 Vector 路径 -->
+<section class="slide" data-title="Vector 路径">
+  <div class="kicker">02 · Vector 路径</div>
+  <h2>逐元素运算的数据走哪几步</h2>
+  <div class="card">
+    <div class="path" id="vecPath"></div>
+    <div class="seg"><button id="vecPlay">逐步演示</button><button id="vecReset">重来</button></div>
+    <div id="vecDesc" style="min-height:48px;font-size:15px"></div>
+    <table>
+      <tr><th>步骤</th><th>从哪到哪</th><th>谁在搬或算</th></tr>
+      <tr><td>1</td><td>GM → UB</td><td>搬运引擎把数据读进工作区</td></tr>
+      <tr><td>2</td><td>UB → V → UB</td><td>Vector 单元取出、算完、放回（可以反复多轮）</td></tr>
+      <tr><td>3</td><td>UB → GM</td><td>搬运引擎把结果写回</td></tr>
+    </table>
+    <p class="muted">第 2 步可以在 UB 里连续做很多轮运算（加、乘、类型转换……），只在最后写回一次，这就是“能留在上层就不往下搬”。</p>
+  </div>
+</section>
+
+<!-- 4 两条路不通 -->
+<section class="slide" data-title="两条路不通">
+  <div class="kicker">03 · 关键区别</div>
+  <h2>A2/A3 上，Cube 和 Vector 之间没有直通道</h2>
+  <div class="card">
+    <div class="path">
+      <div class="node cub">L0C<small>矩阵乘结果</small></div>
+      <span class="hop"><span class="xmark">✘</span> 没有 L0C → UB</span>
+      <div class="node">UB<small>Vector 工作区</small></div>
+      <span class="hop"><span class="xmark">✘</span> 没有 UB → L1</span>
+      <div class="node cub">L1<small>Cube 输入</small></div>
+    </div>
+    <p>具体地说，A2/A3（<code>dav-c220</code>）上<b>没有</b>两条路：</p>
+    <div class="step"><div class="n">✘</div><div><b>L0C → UB</b>：矩阵乘的结果不能直接送进 UB 给 Vector 用</div></div>
+    <div class="step"><div class="n">✘</div><div><b>UB → L1</b>：Vector 算完的数据不能直接送进 L1 给矩阵乘用</div></div>
+    <p>想要交换数据，只能绕 GM：</p>
+    <pre>L0C → GM → UB        （Cube 的结果给 Vector）
+UB  → GM → L1        （Vector 的结果给 Cube）</pre>
+    <p>每一趟都要用跨核 flag 做同步，保证一边写完另一边才读。</p>
+  </div>
+  <div class="callout">A5（Ascend 950）才加上了 L0C → UB 和 UB → L1 这两条快速通道。所以同一个“矩阵乘 + 逐元素”的算子，A2/A3 上必须绕 GM，A5 上可以走直路。</div>
+</section>
+
+<!-- 5 融合算子 -->
+<section class="slide" data-title="融合算子怎么绕">
+  <div class="kicker">04 · 两种常见的融合</div>
+  <h2>选一个算子，看数据怎么绕 GM</h2>
+  <div class="card">
+    <div class="seg" id="fuseSeg"></div>
+    <div class="path" id="fusePath"></div>
+    <div id="fuseDesc"></div>
+  </div>
+</section>
+
+<!-- 6 代码里 -->
+<section class="slide" data-title="代码里怎么写">
+  <div class="kicker">05 · 回到那个算子</div>
+  <h2>反量化算子里的两次绕行</h2>
+  <div class="card">
+    <p>WeightQuantBatchMatmulV2 是“反量化（Vector）+ 矩阵乘（Cube）”，正好是上面第二种融合。代码里的 GM 绕行就是 <code>weightCache_</code>（workspace）：</p>
+    <pre>// Vector 侧：反量化完，写到 GM 的 workspace（UB → GM）
+DataCopyPad(weightCache_[wDstOffset], weightOutput, copyoutParams);
+CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_MTE3&gt;(SYNC_AIV_AIC_FLAG);   // 写完通知 Cube
+
+// Cube 侧：等通知，再从 workspace 读进 L1 做矩阵乘（GM → L1）
+this-&gt;WaitForVector();
+mmObj.SetTensorB(this-&gt;weightCache_[... * this-&gt;weightCacheSizeAlign_ + bOffset], bTrans);
+mmObj.IterateAll(this-&gt;yGlobal_[cOffset]);</pre>
+    <div class="step"><div class="n">1</div><div><code>weightCache_</code> 是 workspace，一块放在 <b>GM</b> 里的中转区</div></div>
+    <div class="step"><div class="n">2</div><div>Vector 用 <code>DataCopyPad</code> 把反量化后的权重写进去（UB → GM）</div></div>
+    <div class="step"><div class="n">3</div><div>用 flag 通知 Cube；Cube 的 <code>WaitForVector()</code> 等到通知才读</div></div>
+    <div class="step"><div class="n">4</div><div>Cube 把它当矩阵 B，从 GM 读进 L1（GM → L1）做矩阵乘</div></div>
+  </div>
+  <div class="callout">如果 A2/A3 有 UB → L1 的直路，这趟 GM 就不用绕了。没有，所以反量化后的权重必须写出去再读回来，这是这个算子最大的开销。</div>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 下面哪一个是正确的 Cube 路径？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q1" value="A"> A. GM → UB → V → UB → GM</label>
+      <label><input type="radio" name="q1" value="B"> B. GM → L1 → L0A/L0B → L0C → GM</label>
+      <label><input type="radio" name="q1" value="C"> C. GM → L1 → UB → L0C → GM</label>
+      <label><input type="radio" name="q1" value="D"> D. GM → L0A/L0B → L1 → L0C → GM</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. Vector 路径中，实际做运算的地方是哪里？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q2" value="A"> A. L1 里</label>
+      <label><input type="radio" name="q2" value="B"> B. L0C 里</label>
+      <label><input type="radio" name="q2" value="C"> C. UB 里（数据取出、算完、放回）</label>
+      <label><input type="radio" name="q2" value="D"> D. GM 里</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 在 A2/A3 上，矩阵乘的结果（L0C 里）要交给 Vector 做逐元素运算，走哪条路？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. L0C 直接到 UB</label>
+      <label><input type="radio" name="q3" value="B"> B. L0C → GM → UB，先用 Fixpipe 写回 GM 再读进 UB</label>
+      <label><input type="radio" name="q3" value="C"> C. L0C → L1 → UB</label>
+      <label><input type="radio" name="q3" value="D"> D. 不能交给 Vector，必须分两个算子</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 下面哪条通路在 A2/A3 上<b>不存在</b？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q4" value="A"> A. GM → L1</label>
+      <label><input type="radio" name="q4" value="B"> B. UB → GM</label>
+      <label><input type="radio" name="q4" value="C"> C. UB → L1</label>
+      <label><input type="radio" name="q4" value="D"> D. L1 → L0A/L0B</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. 反量化算子里，Vector 核反量化后的权重为什么要写到 workspace（GM）再让 Cube 读？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. 为了把数据存到更大的存储里</label>
+      <label><input type="radio" name="q5" value="B"> B. A2/A3 上没有 UB → L1 的直路，Cube 只能从 GM 读进 L1</label>
+      <label><input type="radio" name="q5" value="C"> C. workspace 比 UB 快</label>
+      <label><input type="radio" name="q5" value="D"> D. 为了把权重复制一份备份</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">6. 用你自己的话解释：为什么在 A2/A3 上，“矩阵乘后接一个激活函数”的算子，中间结果必须绕一趟 GM？</div>
+    <textarea id="q6" placeholder="提示：想想矩阵乘结果在哪、激活函数在哪算、两者之间有没有通道…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" style="margin-top:8px;font-size:14px;min-height:22px"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')),cur=0,dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  /* 构造一条通路：nodes=[{t,sub,cls}], hops=[{t}] */
+  function buildPath(box,nodes,hops){
+    box.innerHTML='';
+    nodes.forEach(function(n,i){
+      var d=document.createElement('div');d.className='node '+(n.cls||'');d.innerHTML=n.t+(n.sub?'<small>'+n.sub+'</small>':'');box.appendChild(d);
+      if(i<hops.length){var h=document.createElement('span');h.className='hop';h.innerHTML=hops[i].t+(hops[i].sub?'<br><small>'+hops[i].sub+'</small>':'');box.appendChild(h);}
+    });
+    return {ns:box.querySelectorAll('.node'),hs:box.querySelectorAll('.hop')};
+  }
+  function stepper(nodes,hops,descs,box,descBox,playBtn,resetBtn){
+    var els=buildPath(box,nodes,hops),step=-1,timer=null;
+    function render(){
+      for(var i=0;i<els.ns.length;i++)els.ns[i].classList.toggle('on',i<=step);
+      for(var j=0;j<els.hs.length;j++)els.hs[j].classList.toggle('on',j<step);
+      descBox.innerHTML=step<0?'点「逐步演示」开始。':descs[step];
+    }
+    function next(){step++;if(step>=nodes.length){step=nodes.length-1;stop();}render();}
+    function stop(){if(timer){clearInterval(timer);timer=null;}playBtn.textContent='逐步演示';}
+    playBtn.onclick=function(){if(timer){stop();return;}if(step>=nodes.length-1)step=-1;next();playBtn.textContent='暂停';timer=setInterval(next,1400);};
+    resetBtn.onclick=function(){stop();step=-1;render();};
+    render();
+  }
+  stepper(
+    [{t:'GM',sub:'矩阵块',cls:'gm'},{t:'L1',sub:'输入缓冲',cls:'cub'},{t:'L0A/L0B',cls:'cub'},{t:'L0C',sub:'累加结果',cls:'cub'},{t:'GM',sub:'输出',cls:'gm'}],
+    [{t:'读入'},{t:'送进 L0'},{t:'乘加'},{t:'Fixpipe 写回'}],
+    ['<b>1/4</b> 从 GM 把矩阵块读进 L1（512 KB 的输入缓冲）。','<b>2/4</b> 从 L1 把小块送进 L0A 和 L0B，矩阵乘的两个输入口。','<b>3/4</b> Cube 单元做乘加，结果累加在 L0C。','<b>4/4</b> Fixpipe 把 L0C 的结果写回 GM。'],
+    document.getElementById('cubePath'),document.getElementById('cubeDesc'),document.getElementById('cubePlay'),document.getElementById('cubeReset'));
+  stepper(
+    [{t:'GM',sub:'输入',cls:'gm'},{t:'UB',cls:'cub'},{t:'V',sub:'Vector 单元',cls:'cub'},{t:'UB',cls:'cub'},{t:'GM',sub:'输出',cls:'gm'}],
+    [{t:'读入'},{t:'取出'},{t:'放回'},{t:'写回'}],
+    ['<b>1/3</b> 从 GM 把数据读进 UB（192 KB 的工作区）。','<b>2/3</b> Vector 单元从 UB 取出数据开始运算。','<b>2/3</b> 算完放回 UB。可以在这里反复做很多轮，不必回 GM。','<b>3/3</b> 全部算完，从 UB 写回 GM。'],
+    document.getElementById('vecPath'),document.getElementById('vecDesc'),document.getElementById('vecPlay'),document.getElementById('vecReset'));
+
+  /* 融合算子选择 */
+  var FUSE=[
+    {n:'先矩阵乘，后激活',p:[{t:'GM',cls:'gm'},{t:'L1',cls:'cub'},{t:'L0C',cls:'cub'},{t:'GM',sub:'中转',cls:'gm hot'},{t:'UB',cls:'cub'},{t:'GM',sub:'输出',cls:'gm'}],
+     h:[{t:'读入'},{t:'乘加'},{t:'Fixpipe',sub:'绕 GM'},{t:'读入 UB'},{t:'写回'}],
+     d:'矩阵乘的结果在 L0C，激活函数在 Vector 里算，两者之间没有通道。结果先用 Fixpipe 写回 GM（第 3 步），再读进 UB 做激活，最后写回。GM 被多走了一来一回。'},
+    {n:'先反量化，后矩阵乘',p:[{t:'GM',sub:'INT4 权重',cls:'gm'},{t:'UB',cls:'cub'},{t:'GM',sub:'workspace',cls:'gm hot'},{t:'L1',cls:'cub'},{t:'L0C',cls:'cub'},{t:'GM',sub:'输出',cls:'gm'}],
+     h:[{t:'读入'},{t:'反量化'},{t:'写回',sub:'绕 GM'},{t:'读入 L1'},{t:'乘加'},{t:'Fixpipe'}],
+     d:'Vector 在 UB 里把 INT4 还原成 16 位，但 UB 不能直接送进 L1。只能写到 workspace（GM），Cube 再从 GM 读进 L1 做矩阵乘。这就是 WeightQuantBatchMatmulV2 的走法。'},
+    {n:'纯逐元素运算',p:[{t:'GM',cls:'gm'},{t:'UB',cls:'cub'},{t:'GM',cls:'gm'}],h:[{t:'读入'},{t:'算完写回'}],
+     d:'只用 Vector，不碰 Cube，不绕 GM：读进 UB，算完写回一次。'},
+    {n:'纯矩阵乘',p:[{t:'GM',cls:'gm'},{t:'L1',cls:'cub'},{t:'L0C',cls:'cub'},{t:'GM',cls:'gm'}],h:[{t:'读入'},{t:'乘加'},{t:'Fixpipe'}],
+     d:'只用 Cube，不碰 Vector，不绕 GM：读进 L1，算完写回一次。'}
+  ];
+  var seg=document.getElementById('fuseSeg');
+  FUSE.forEach(function(f,i){var b=document.createElement('button');b.textContent=f.n;b.onclick=function(){Array.prototype.forEach.call(seg.children,function(x){x.classList.remove('on');});b.classList.add('on');show(i);};seg.appendChild(b);});
+  function show(i){
+    var f=FUSE[i],els=buildPath(document.getElementById('fusePath'),f.p,f.h);
+    for(var k=0;k<els.ns.length;k++){els.ns[k].classList.add('on');}
+    for(var j=0;j<els.hs.length;j++)els.hs[j].classList.add('on');
+    document.getElementById('fuseDesc').innerHTML='<div class="callout">'+f.d+'</div>';
+  }
+  seg.children[1].classList.add('on'); show(1);
+
+  document.getElementById('submitBtn').onclick=function(){
+    function v(n){var r=document.querySelector('input[name='+n+']:checked');return r?r.value:'';}
+    var q1=v('q1'),q2=v('q2'),q3=v('q3'),q4=v('q4'),q5=v('q5');
+    var payload={lesson:'Cube 路径与 Vector 路径',lessonId:'30c2d8d1-5cbb-4ea7-b487-11fc3da2a0fc',items:[
+      {id:'q1',type:'determinate',topic:'正确的 Cube 路径',expected:'B',actual:q1,correct:q1==='B'},
+      {id:'q2',type:'determinate',topic:'Vector 路径做运算的地方',expected:'C',actual:q2,correct:q2==='C'},
+      {id:'q3',type:'determinate',topic:'L0C 结果如何交给 Vector',expected:'B',actual:q3,correct:q3==='B'},
+      {id:'q4',type:'determinate',topic:'A2/A3 上不存在的通路',expected:'C',actual:q4,correct:q4==='C'},
+      {id:'q5',type:'determinate',topic:'反量化权重写回 workspace 的原因',expected:'B',actual:q5,correct:q5==='B'},
+      {id:'q6',type:'subjective',topic:'解释矩阵乘后接激活为何绕 GM',actual:document.getElementById('q6').value.trim()}
+    ]};
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.style.color='var(--good)';msg.textContent='已提交，等待助教批改。';}catch(e){msg.style.color='var(--bad)';msg.textContent='提交失败：'+e.message;}}
+    else{msg.style.color='var(--bad)';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTE 搬运引擎与流水线同步</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  code{background:#0b0f18;padding:2px 6px;border-radius:6px}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz textarea{width:100%;min-height:96px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  .path{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+  .node{border-radius:10px;padding:10px 12px;text-align:center;font-size:15px;font-weight:700;min-width:72px;border:2px solid var(--line);background:var(--card2)}
+  .node.gm{background:#2d4a73;border-color:#5aa9ff} .node.cub{background:#2d6a57;border-color:#7ee0b8}
+  .hop{font-size:13px;text-align:center;min-width:64px;padding:6px 8px;border-radius:8px;border:2px solid var(--line);background:var(--card2);cursor:pointer;transition:.2s;color:var(--text)}
+  .hop small{display:block;font-size:11px;color:var(--muted);font-weight:400}
+  .hop.on{border-color:var(--warn);color:var(--warn);font-weight:700}
+  .hop.cube{border-style:dashed}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  /* 流水线条 */
+  .lanes{display:grid;gap:6px;margin:14px 0}
+  .lane{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px}
+  .lane .name{font-size:13px;color:var(--muted);text-align:right}
+  .lane .bar-track{position:relative;height:26px;background:#0b0f18;border-radius:6px;border:1px solid var(--line)}
+  .bar-seg{position:absolute;top:3px;bottom:3px;border-radius:4px;opacity:.9}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第八课 · 数据通路</div>
+  <h1>MTE 搬运引擎与流水线同步</h1>
+  <div class="card">
+    <p>上一课说数据按固定的路走。这一课讲两件事：<b>每一跳是谁在搬</b>，以及<b>各路人马怎么配合</b>。</p>
+    <div class="grid two">
+      <div class="card"><b>MTE</b><div class="muted">Memory Transfer Engine，搬运引擎。分 1、2、3 号，各管一段</div></div>
+      <div class="card"><b>Fixpipe</b><div class="muted">专门把矩阵乘的结果从 L0C 写回 GM</div></div>
+      <div class="card"><b>流水线</b><div class="muted">搬运和计算是独立队列，可以同时跑</div></div>
+      <div class="card"><b>flag</b><div class="muted">Vector 核和 Cube 核之间靠它互相通知</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 标注 -->
+<section class="slide" data-title="谁在搬">
+  <div class="kicker">01 · 谁在搬</div>
+  <h2>把两条路标上编号</h2>
+  <div class="card">
+    <p style="text-align:center"><b>Cube 路径</b></p>
+    <div class="path">
+      <div class="node gm">GM</div>
+      <div class="hop" data-k="mte2">MTE2<small>点我</small></div>
+      <div class="node cub">L1</div>
+      <div class="hop" data-k="mte1">MTE1<small>点我</small></div>
+      <div class="node cub">L0A/L0B</div>
+      <div class="hop cube" data-k="mmad">Cube<small>点我</small></div>
+      <div class="node cub">L0C</div>
+      <div class="hop" data-k="fix">Fixpipe<small>点我</small></div>
+      <div class="node gm">GM</div>
+    </div>
+    <p style="text-align:center"><b>Vector 路径</b></p>
+    <div class="path">
+      <div class="node gm">GM</div>
+      <div class="hop" data-k="mte2">MTE2<small>点我</small></div>
+      <div class="node cub">UB</div>
+      <div class="hop cube" data-k="vec">Vector<small>点我</small></div>
+      <div class="node cub">UB</div>
+      <div class="hop" data-k="mte3">MTE3<small>点我</small></div>
+      <div class="node gm">GM</div>
+    </div>
+    <div class="callout" id="hopInfo">点上面任意一段箭头，看它是干什么的。</div>
+    <p class="muted">虚线框的是计算单元（不算搬运），实线框的是搬运引擎。</p>
+  </div>
+</section>
+
+<!-- 3 四个搬运工 -->
+<section class="slide" data-title="四个搬运工">
+  <div class="kicker">02 · 四个搬运工</div>
+  <h2>MTE2、MTE1、MTE3、Fixpipe 各管哪一段</h2>
+  <table>
+    <tr><th>搬运段</th><th>谁在搬</th><th>方向</th><th>一句话记</th></tr>
+    <tr><td>GM → L1，GM → UB</td><td><b>MTE2</b></td><td>从片外往片内读</td><td>负责“进片内”</td></tr>
+    <tr><td>L1 → L0A / L0B</td><td><b>MTE1</b></td><td>片内缓冲之间，只服务 Cube</td><td>只在 Cube 内部往 L0 搬</td></tr>
+    <tr><td>UB → GM</td><td><b>MTE3</b></td><td>从片内往片外写</td><td>负责“从 UB 出去”</td></tr>
+    <tr><td>L0C → GM</td><td><b>Fixpipe</b></td><td>Cube 结果写回片外</td><td>负责“从 L0C 出去”</td></tr>
+    <tr><td>L0A/L0B → L0C</td><td>Cube 单元</td><td>计算</td><td>不是搬运</td></tr>
+    <tr><td>UB → V → UB</td><td>Vector 单元</td><td>计算</td><td>不是搬运</td></tr>
+  </table>
+  <div class="callout">Fixpipe 是一条<b>独立</b>的流水线（代码里叫 <code>PIPE_FIX</code>），不归 MTE3 管。有的资料为了简化把“往 GM 写”统称 MTE3，但硬件上是两条队列。</div>
+</section>
+
+<!-- 4 流水线 -->
+<section class="slide" data-title="流水线">
+  <div class="kicker">03 · 流水线</div>
+  <h2>六条流水线，各跑各的</h2>
+  <div class="card">
+    <p>MTE2、MTE1、Cube、Vector、MTE3、Fixpipe 是六个<b>独立的硬件队列</b>，可以同时工作。一个分块循环里，它们各干各的活：</p>
+    <div class="lanes" id="lanes"></div>
+    <div class="seg" style="display:flex;gap:8px;margin:8px 0">
+      <button id="lanesPlay" style="background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer">播放一个分块循环</button>
+    </div>
+    <div id="laneDesc" style="min-height:44px;font-size:15px"></div>
+    <p>所以总时间不是把六条线加起来，而是由<b>最慢的那条</b>决定：</p>
+    <pre>总耗时 ≥ max(MTE2 总搬运时间, MTE1, Cube 计算, Vector 计算, MTE3, Fixpipe)</pre>
+  </div>
+  <div class="callout">反量化算子里 Vector 的计算量很小，时间主要花在 MTE2 读和 MTE3 写上，而且权重还要被读写各两遍。所以这个算子是“搬运慢”，不是“计算慢”。</div>
+</section>
+
+<!-- 5 同步 -->
+<section class="slide" data-title="同步">
+  <div class="kicker">04 · 同步</div>
+  <h2>两条线怎么配合：flag</h2>
+  <div class="card">
+    <p>六条线各跑各的，但数据有先后：Cube 要等 Vector 写完才能读。靠的是 <b>flag</b>（旗标）：</p>
+    <pre>CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_MTE3&gt;(SYNC_AIV_AIC_FLAG);   // Vector：我写完了，举旗
+CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_FIX&gt;(SYNC_AIC_AIV_FLAG);    // Cube：我算完了，举旗
+this-&gt;WaitForVector();   // Cube：等旗子，等到才往下走</pre>
+    <div class="step"><div class="n">1</div><div><b>举旗</b>（<code>SetFlag</code>）和<b>等旗</b>（<code>WaitFlag</code>）成对出现，编号要一样。</div></div>
+    <div class="step"><div class="n">2</div><div>旗子上标着一条流水线（如 <code>PIPE_MTE3</code>）：意思是“等这条队列里排在前面的指令都做完了，旗子才举起来”。</div></div>
+    <div class="step"><div class="n">3</div><div>所以 Cube 等到旗子时，Vector 的数据一定已经落到 GM 里了。</div></div>
+    <div class="step"><div class="n">4</div><div><code>SYNC_MODE2</code> 是 A2/A3 支持的模式：一个 Cube 核和它带的两个 Vector 核都要到齐。A5 多了一个 mode 4，可以让两个 Vector 各自触发。</div></div>
+  </div>
+  <div class="callout">同一条流水线内部也有先后：<code>PipeBarrier&lt;PIPE_V&gt;()</code> 表示“前面的向量指令都做完，再往下”。前面反量化代码里 <code>Add</code> 和 <code>Mul</code> 之间就插了一个。</div>
+</section>
+
+<!-- 6 流水衔接 -->
+<section class="slide" data-title="三块轮转">
+  <div class="kicker">05 · 流水衔接</div>
+  <h2>workspace 分成三块，Vector 领先 Cube 一拍</h2>
+  <div class="card">
+    <p>Vector 写第 i 块的同时，Cube 最好在算第 i−1 块。为此 workspace 被分成 3 块轮着用：</p>
+    <pre>WEIGHT_CACHE_COUNT = 3;
+weightCacheIdx_ = cubeNLoopIdx % WEIGHT_CACHE_COUNT;   // 第 i 轮用第 i % 3 块</pre>
+    <table>
+      <tr><th>时刻</th><th>Vector 在写</th><th>Cube 在算</th><th>用的 workspace 块</th></tr>
+      <tr><td>第 1 轮</td><td>第 0 块</td><td>等</td><td>0</td></tr>
+      <tr><td>第 2 轮</td><td>第 1 块</td><td>第 0 块</td><td>1 / 0</td></tr>
+      <tr><td>第 3 轮</td><td>第 2 块</td><td>第 1 块</td><td>2 / 1</td></tr>
+      <tr><td>第 4 轮</td><td>第 0 块（复用）</td><td>第 2 块</td><td>0 / 2</td></tr>
+    </table>
+    <p class="muted">Vector 始终领先 Cube 两块。第 4 轮 Vector 要复用第 0 块时，Cube 早已算完第 0 块（代码里 <code>WaitForCube()</code> 就是等这个）。两边都不用停下来等，六条流水线才能一直跑满。</p>
+  </div>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 把数据从 GM 读进 UB 或 L1 的是哪个？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q1" value="A"> A. MTE1</label>
+      <label><input type="radio" name="q1" value="B"> B. MTE2</label>
+      <label><input type="radio" name="q1" value="C"> C. MTE3</label>
+      <label><input type="radio" name="q1" value="D"> D. Fixpipe</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 把数据从 UB 写回 GM 的是哪个？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q2" value="A"> A. MTE1</label>
+      <label><input type="radio" name="q2" value="B"> B. MTE2</label>
+      <label><input type="radio" name="q2" value="C"> C. MTE3</label>
+      <label><input type="radio" name="q2" value="D"> D. Fixpipe</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 矩阵乘的结果从 L0C 写回 GM，是谁在搬？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. MTE1</label>
+      <label><input type="radio" name="q3" value="B"> B. MTE2</label>
+      <label><input type="radio" name="q3" value="C"> C. MTE3</label>
+      <label><input type="radio" name="q3" value="D"> D. Fixpipe（独立的流水线）</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 六条流水线独立并行时，一个算子的总耗时由什么决定？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q4" value="A"> A. 六条线耗时相加</label>
+      <label><input type="radio" name="q4" value="B"> B. 最慢的那条流水线</label>
+      <label><input type="radio" name="q4" value="C"> C. 最快的那条流水线</label>
+      <label><input type="radio" name="q4" value="D"> D. 只由 Cube 计算决定</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. <code>CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_MTE3&gt;</code> 里写 PIPE_MTE3 是什么意思？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. 旗子由 MTE3 负责搬运</label>
+      <label><input type="radio" name="q5" value="B"> B. 等 MTE3 队列里排在前面的写回都做完，旗子才举起来</label>
+      <label><input type="radio" name="q5" value="C"> C. 只同步 MTE3 一条线，其他线不用等</label>
+      <label><input type="radio" name="q5" value="D"> D. 把旗子写进 MTE3 寄存器</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">6. workspace 分成 3 块轮转，目的是什么？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q6" value="A"> A. 节省 GM 空间</label>
+      <label><input type="radio" name="q6" value="B"> B. 让 Vector 写下一块的同时 Cube 能算上一块，两边不用互相等</label>
+      <label><input type="radio" name="q6" value="C"> C. 为了对齐到 512 字节</label>
+      <label><input type="radio" name="q6" value="D"> D. 为了存三份备份</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">7. 用你自己的话解释：为什么反量化算子“慢在搬运，不慢在计算”？</div>
+    <textarea id="q7" placeholder="提示：算一算 Vector 做了多少事、数据被搬了几趟、哪几条流水线最忙…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" style="margin-top:8px;font-size:14px;min-height:22px"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')),cur=0,dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  /* 点击箭头 */
+  var HOP={
+    mte2:{t:'MTE2',d:'搬运引擎 2 号。把数据从 GM（HBM）读进片内：进 L1 给矩阵乘用，或进 UB 给 Vector 用。方向是“进片内”。'},
+    mte1:{t:'MTE1',d:'搬运引擎 1 号。只在 Cube 内部工作：把 L1 里的小块送进 L0A / L0B。别的路用不到它。'},
+    mte3:{t:'MTE3',d:'搬运引擎 3 号。把 UB 里算完的数据写回 GM。方向是“从 UB 出去”。'},
+    fix:{t:'Fixpipe',d:'专门的一条流水线（PIPE_FIX）：把矩阵乘累加的结果从 L0C 写回 GM。它不归 MTE3 管，是独立队列。'},
+    mmad:{t:'Cube 单元（MMAD）',d:'这是计算，不是搬运。把 L0A 和 L0B 的数据做乘加，结果累加到 L0C。'},
+    vec:{t:'Vector 单元',d:'这是计算，不是搬运。从 UB 取数据、逐元素运算、放回 UB，可以连续做多轮。'}
+  };
+  document.querySelectorAll('.hop').forEach(function(h){
+    h.onclick=function(){
+      document.querySelectorAll('.hop').forEach(function(x){x.classList.remove('on');});
+      h.classList.add('on');
+      var k=HOP[h.getAttribute('data-k')];
+      document.getElementById('hopInfo').innerHTML='<b>'+k.t+'</b>：'+k.d;
+    };
+  });
+
+  /* 流水线条 */
+  var LANES=[
+    {n:'MTE2',c:'#5aa9ff',segs:[[0,22],[30,22],[60,22]],d:'MTE2 在第 0、30、60 时刻各读进一块数据（GM → L1 或 UB）。'},
+    {n:'MTE1',c:'#8fd3ff',segs:[[10,12],[40,12],[70,12]],d:'MTE1 紧跟着把 L1 的小块送进 L0（比 MTE2 晚一点开始）。'},
+    {n:'Cube',c:'#7ee0b8',segs:[[24,16],[54,16],[84,16]],d:'Cube 等 L0 有数据后开始乘加，结果在 L0C。'},
+    {n:'Vector',c:'#7ee0b8',segs:[[24,10],[54,10],[84,10]],d:'Vector 同时在 UB 里做逐元素运算（和 Cube 并行）。'},
+    {n:'Fixpipe',c:'#f0c060',segs:[[40,10],[70,10],[96,10]],d:'Fixpipe 把 Cube 的结果写回 GM。'},
+    {n:'MTE3',c:'#f09060',segs:[[34,10],[64,10],[94,10]],d:'MTE3 把 Vector 的结果写回 GM。六条线一直有活干，没有谁停下来空等。'}
+  ];
+  var lanes=document.getElementById('lanes');
+  LANES.forEach(function(l){
+    var row=document.createElement('div');row.className='lane';
+    var tr=document.createElement('div');tr.className='bar-track';
+    l.segs.forEach(function(s){var b=document.createElement('span');b.className='bar-seg';b.style.left=s[0]+'%';b.style.width=s[1]+'%';b.style.background=l.c;b.style.display='none';b.dataset.t=s[0];tr.appendChild(b);});
+    row.innerHTML='<div class="name">'+l.n+'</div>';
+    row.appendChild(tr);lanes.appendChild(row);
+  });
+  var t=0,timer=null;
+  document.getElementById('lanesPlay').onclick=function(){
+    if(timer){clearInterval(timer);timer=null;t=100;render();return;}
+    t=0;render();
+    timer=setInterval(function(){t+=2;render();if(t>=100){clearInterval(timer);timer=null;}},120);
+  };
+  function render(){
+    lanes.querySelectorAll('.bar-seg').forEach(function(b){b.style.display=(+b.dataset.t<=t)?'block':'none';});
+    var shown=LANES.filter(function(l){return l.segs.some(function(s){return s[0]<=t&&s[0]+2>=t-2;});});
+    document.getElementById('laneDesc').innerHTML='时刻 '+t+'：'+(shown.length?shown.map(function(l){return '<b>'+l.n+'</b> 正在工作';}).join('；')+'。':'各条流水线在等下一批数据。');
+  }
+  render();
+
+  document.getElementById('submitBtn').onclick=function(){
+    function v(n){var r=document.querySelector('input[name='+n+']:checked');return r?r.value:'';}
+    var q1=v('q1'),q2=v('q2'),q3=v('q3'),q4=v('q4'),q5=v('q5'),q6=v('q6');
+    var payload={lesson:'MTE 搬运引擎与流水线同步',lessonId:'4e3ee0e9-ed7c-4340-a68e-365e5c5b6e08',items:[
+      {id:'q1',type:'determinate',topic:'GM 读进片内的是谁',expected:'B',actual:q1,correct:q1==='B'},
+      {id:'q2',type:'determinate',topic:'UB 写回 GM 的是谁',expected:'C',actual:q2,correct:q2==='C'},
+      {id:'q3',type:'determinate',topic:'L0C 写回 GM 的是谁',expected:'D',actual:q3,correct:q3==='D'},
+      {id:'q4',type:'determinate',topic:'总耗时由什么决定',expected:'B',actual:q4,correct:q4==='B'},
+      {id:'q5',type:'determinate',topic:'flag 标 PIPE_MTE3 的含义',expected:'B',actual:q5,correct:q5==='B'},
+      {id:'q6',type:'determinate',topic:'workspace 分 3 块轮转的目的',expected:'B',actual:q6,correct:q6==='B'},
+      {id:'q7',type:'subjective',topic:'解释反量化算子慢在搬运不慢在计算',actual:document.getElementById('q7').value.trim()}
+    ]};
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.style.color='var(--good)';msg.textContent='已提交，等待助教批改。';}catch(e){msg.style.color='var(--bad)';msg.textContent='提交失败：'+e.message;}}
+    else{msg.style.color='var(--bad)';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>

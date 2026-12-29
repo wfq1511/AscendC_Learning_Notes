@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算子实战：Vector 核的反量化</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0;line-height:1.6}
+  code{background:#0b0f18;padding:2px 6px;border-radius:6px}
+  pre code{background:none;padding:0}
+  .cm{color:#7a8aa5} .kw{color:#c792ea} .fn{color:#7ee0b8} .hl{background:#4a3b1f;border-radius:3px}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz input[type=text]{background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:160px}
+  .quiz textarea{width:100%;min-height:110px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .quiz button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  .steps4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}
+  .s4{border:2px solid var(--line);border-radius:10px;padding:10px;text-align:center;font-size:14px;transition:.2s;opacity:.5;background:var(--card2)}
+  .s4.on{opacity:1;border-color:var(--warn);transform:scale(1.04)}
+  .s4 b{display:block;margin-bottom:4px}
+  .s4 small{color:var(--muted)}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第九课 · 读懂一个算子</div>
+  <h1>算子实战：Vector 核的反量化</h1>
+  <div class="card">
+    <p>前八课的工具现在全部派上用场。这一课读的是 CANN 算子 <b>WeightQuantBatchMatmulV2</b>（W4A16 权重反量化矩阵乘）里 <b>Vector 核</b> 的那段真实代码。它做的事一句话：</p>
+    <div class="formula" style="font-size:19px;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;background:var(--card2)"><b style="color:var(--accent2)">把 INT4 权重搬进 UB → 转成 16 位 → (w + offset) × scale → 写到 workspace</b></div>
+    <p>按四步走，每步都会用到前面学过的东西：</p>
+    <table>
+      <tr><th>步骤</th><th>代码里的函数</th><th>用到前面的哪一课</th></tr>
+      <tr><td>1 搬进 UB</td><td><code>WeightCopyInAndCast</code></td><td>INT4 打包、32B 对齐、MTE2</td></tr>
+      <tr><td>2 反量化</td><td><code>AntiQuantCompute</code></td><td>Vector 路径、UB</td></tr>
+      <tr><td>3 同步</td><td><code>NotifyCube</code> / <code>WaitForCube</code></td><td>flag、流水线</td></tr>
+      <tr><td>4 写出去</td><td><code>WeightCopyOut</code></td><td>MTE3、workspace、绕 GM</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- 2 入口 -->
+<section class="slide" data-title="入口">
+  <div class="kicker">01 · 入口</div>
+  <h2>先看 Vector 核是怎么分到的活</h2>
+  <div class="card">
+    <pre><span class="cm">// custom.h</span>
+<span class="kw">__aicore__ inline void</span> ...::<span class="fn">Process</span>()
+{
+    <span class="kw">if</span> ASCEND_IS_AIV {
+        <span class="fn">ProcessVector</span>();        <span class="cm">// 我是 Vector 核 → 走这条</span>
+    } <span class="kw">else</span> {
+        <span class="fn">ProcessCube</span>();          <span class="cm">// 我是 Cube 核 → 走那条（下一课）</span>
+    }
+}</pre>
+    <p>同一个 kernel，两种核都会执行它，靠 <code>ASCEND_IS_AIC / ASCEND_IS_AIV</code> 分岔。第四课讲过：一个 AI Core = 1 个 Cube + 2 个 Vector，所以每份工作有 1 个 Cube 核和 2 个 Vector 核在同时跑这份代码。</p>
+    <p>开始干活前，<code>InitBuffer()</code> 先在 UB 里划出几块地方（192 KB 里的一部分）：</p>
+    <pre><span class="cm">// common.h，InitBuffer()</span>
+pipe_-&gt;<span class="fn">InitBuffer</span>(offsetQueue_,      1, antiquantOriSize);      <span class="cm">// offset 原始数据</span>
+pipe_-&gt;<span class="fn">InitBuffer</span>(scaleQueue_,       1, antiquantOriSize);      <span class="cm">// scale 原始数据</span>
+pipe_-&gt;<span class="fn">InitBuffer</span>(originWeightQueue_,1, originWeightSize);     <span class="cm">// INT4 权重（注意大小减半）</span>
+pipe_-&gt;<span class="fn">InitBuffer</span>(weightOutputQueue_,2, weight16Size);        <span class="cm">// 输出，双缓冲</span>
+pipe_-&gt;<span class="fn">InitBuffer</span>(weight16Tbuf_,      1, weight16Size);        <span class="cm">// 转成 16 位的工作区</span>
+pipe_-&gt;<span class="fn">InitBuffer</span>(weight32Tbuf_,      1, weight32Size);        <span class="cm">// BF16 时转成 fp32 的工作区</span></pre>
+    <p class="muted">第四课讲过 UB 的 1/3 规则：这里一次要放这么多块，每块都不能大，这就是为什么权重要分块搬运。</p>
+  </div>
+</section>
+
+<!-- 3 循环骨架 -->
+<section class="slide" data-title="循环骨架">
+  <div class="kicker">02 · 骨架</div>
+  <h2>Vector 核的主循环：每块权重走四步</h2>
+  <div class="card">
+    <pre><span class="cm">// custom.h，AntiquantWeight()</span>
+<span class="kw">for</span> (loopIdx = start; loopIdx &lt; limit; loopIdx++) {
+    <span class="fn">ComputeWeightOffsetInfo</span>(...);      <span class="cm">// 这块权重在 GM 里的位置（n 行 k 列）</span>
+    <span class="fn">ComputeWeightSplitInfo</span>(...);       <span class="cm">// 这块多大（最后一块要缩一点）</span>
+    <span class="hl"><span class="kw">if</span> (需要 scale/offset) <span class="fn">CopyInAntiquantParams</span>(...);</span>   <span class="cm">// ① 把 scale/offset 搬进 UB</span>
+    <span class="hl"><span class="fn">WeightCopyInAndCast</span>(weightSplitInfo);</span>      <span class="cm">// ② INT4 权重搬进 UB，转 16 位</span>
+    <span class="hl"><span class="fn">AntiQuantCompute</span>(weightSplitInfo);</span>          <span class="cm">// ③ (w + offset) × scale</span>
+    <span class="kw">if</span> (cubeNLoopIdx &gt; 0 &amp;&amp; 是本轮第一块) <span class="fn">NotifyCube</span>();   <span class="cm">// 举旗：上一块写好了</span>
+    <span class="kw">if</span> (cubeNLoopIdx &gt; 1 &amp;&amp; 是本轮第一块) <span class="fn">WaitForCube</span>();  <span class="cm">// 等旗：Cube 算完两块前的了</span>
+    <span class="hl"><span class="fn">WeightCopyOut</span>(weightSplitInfo);</span>             <span class="cm">// ④ 写到 workspace（GM）</span>
+}</pre>
+    <div class="steps4" id="s4">
+      <div class="s4" data-i="0"><b>① 搬参数</b><small>scale / offset → UB</small></div>
+      <div class="s4" data-i="1"><b>② 搬权重并转 16 位</b><small>INT4 → UB → half</small></div>
+      <div class="s4" data-i="2"><b>③ 反量化</b><small>(w + offset) × scale</small></div>
+      <div class="s4" data-i="3"><b>④ 写出</b><small>UB → workspace</small></div>
+    </div>
+    <p class="muted">点上面的方框，下面的说明会跟着变。</p>
+    <div class="callout" id="s4info">点一个步骤看看。</div>
+  </div>
+</section>
+
+<!-- 4 搬入 -->
+<section class="slide" data-title="搬入并转 16 位">
+  <div class="kicker">03 · 步骤 ②</div>
+  <h2>WeightCopyInAndCast：搬进 UB，转成 16 位</h2>
+  <div class="card">
+    <pre><span class="cm">// common.h</span>
+copyinParams.blockLen  = vecSingleN * <span class="kw">sizeof</span>(wType);   <span class="cm">// 每行多少字节（先按每值 1 字节算）</span>
+copyinParams.srcStride = (nSize * <span class="kw">sizeof</span>(wType) - blockLen); <span class="cm">// 跳到下一行要跨多少</span>
+copyinParams.dstStride = (vecSingleNAlign - vecSingleN) * ... / ONE_BLK_SIZE; <span class="cm">// UB 里补齐的空隙</span>
+
+<span class="kw">if constexpr</span> (IsSameType&lt;wType, int4b_t&gt;.value) {
+    blockLen  = blockLen  &gt;&gt; 1;     <span class="cm">// INT4：两个值 1 字节，字节数减半（第二课）</span>
+    srcStride = srcStride &gt;&gt; 1;
+    dstStride = dstStride &gt;&gt; 1;
+}
+
+LocalTensor&lt;wType&gt; originWeight = originWeightQueue_.<span class="fn">AllocTensor</span>&lt;wType&gt;();
+<span class="fn">DataCopyPad</span>(originWeight, wGlobal_[wSrcOffset], copyinParams, copyInPadParams);  <span class="cm">// MTE2：GM → UB</span>
+originWeightQueue_.<span class="fn">EnQue</span>(originWeight);
+originWeight = originWeightQueue_.<span class="fn">DeQue</span>&lt;wType&gt;();   <span class="cm">// 等搬运完成，拿到数据</span>
+
+LocalTensor&lt;half&gt; weight16 = weight16Tbuf_.<span class="fn">Get</span>&lt;half&gt;();
+<span class="fn">Cast</span>(weight16, originWeight, RoundMode::CAST_NONE, originWeight.<span class="fn">GetSize</span>());  <span class="cm">// INT4 → half（Vector 指令）</span>
+originWeightQueue_.<span class="fn">FreeTensor</span>(originWeight);
+<span class="fn">PipeBarrier</span>&lt;PIPE_V&gt;();                    <span class="cm">// 等这条向量指令队列做完</span>
+<span class="kw">if constexpr</span> (IsSameType&lt;xType, bfloat16_t&gt;.value) {
+    <span class="fn">Cast</span>(weight32, weight16, RoundMode::CAST_NONE, ...);   <span class="cm">// BF16 情况再转 fp32，为了算得准</span>
+}</pre>
+    <div class="grid two">
+      <div class="card"><b>这里用到了</b><div class="muted">第二课的 INT4 减半、第六课的 32B 对齐（<code>DataCopyPad</code> + stride）、第八课的 MTE2。</div></div>
+      <div class="card"><b>一个新写法</b><div class="muted"><code>AllocTensor / EnQue / DeQue / FreeTensor</code> 是队列用法：申请一块、交出去排队、等它搬完再取回、用完还回去。</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 反量化数学 -->
+<section class="slide" data-title="反量化的数学">
+  <div class="kicker">04 · 步骤 ③</div>
+  <h2>AntiQuantCompute：(w + offset) × scale</h2>
+  <div class="card">
+    <pre><span class="cm">// anti_quant.h</span>
+<span class="kw">if constexpr</span> (HasOffset) {
+    <span class="fn">Add</span>(src[i * oneRepeatSize], src[i * oneRepeatSize], offset, oneRepeatSize, repeatTimesDim0, params);
+    <span class="fn">PipeBarrier</span>&lt;PIPE_V&gt;();       <span class="cm">// 加完再往下，不然乘会读到没加完的</span>
+}
+<span class="fn">Mul</span>(dst[i * oneRepeatSize], src[i * oneRepeatSize], scale, oneRepeatSize, repeatTimesDim0, params);</pre>
+    <p>翻译成人话：对每个权重 <code>w</code> 做 <code>(w + offset) × scale</code>。举个数：</p>
+    <table>
+      <tr><th>INT4 原值 w</th><th>offset</th><th>scale</th><th>(w + offset) × scale</th></tr>
+      <tr><td>3</td><td>−1</td><td>0.5</td><td>(3 − 1) × 0.5 = <b>1.0</b></td></tr>
+      <tr><td>−2</td><td>−1</td><td>0.5</td><td>(−2 − 1) × 0.5 = <b>−1.5</b></td></tr>
+      <tr><td>7</td><td>−1</td><td>0.5</td><td>(7 − 1) × 0.5 = <b>3.0</b></td></tr>
+    </table>
+    <p class="muted">INT4 只能表示 −7 到 7 这十几个整数，要表示任意的权重值，就靠“加偏移、乘缩放”把它放回到原来的范围。这一步就是“反量化”的本义。</p>
+  </div>
+</section>
+
+<!-- 6 scale 广播 -->
+<section class="slide" data-title="scale 广播">
+  <div class="kicker">04 续 · 一个小技巧</div>
+  <h2>每 4 个权重共用一个 scale，怎么乘才快</h2>
+  <div class="card">
+    <p>W4A16 是分组量化：一组（比如 32 个或 128 个）权重共用一个 scale。代码没有“每组循环一次”，而是让一条向量指令搞定：</p>
+    <pre>repeatParamsK.src1BlkStride = 0;   <span class="cm">// scale 这边：块内步长 0 → 同一个 scale 重复用</span>
+repeatParamsK.src1RepStride = realGroupCount;  <span class="cm">// 换到下一行时才换 scale</span></pre>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:12px 0">
+      <span class="muted" style="margin-right:8px">权重：</span>
+      <span class="wcell">w0</span><span class="wcell">w1</span><span class="wcell">w2</span><span class="wcell">w3</span><span class="wcell">w4</span><span class="wcell">w5</span><span class="wcell">w6</span><span class="wcell">w7</span>
+    </div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0 12px">
+      <span class="muted" style="margin-right:8px">scale：</span>
+      <span class="scell">s0</span><span class="scell" style="opacity:.7">s0</span><span class="scell" style="opacity:.7">s0</span><span class="scell" style="opacity:.7">s0</span>
+      <span class="scell">s1</span><span class="scell" style="opacity:.7">s1</span><span class="scell" style="opacity:.7">s1</span><span class="scell" style="opacity:.7">s1</span>
+    </div>
+    <p>把 scale 那一侧的“步长”设成 0，硬件读 scale 的指针就不往前走，同一个 scale 被连着用了 4 次；到下一组再跳。所以一次 <code>Mul</code> 指令就能完成“一组权重 × 一个 scale”，不需要写循环。</p>
+    <p class="muted">这就是为什么 W4 的反量化本身不是瓶颈（第八课说过），真正的开销在搬运。</p>
+  </div>
+  <style>
+    .wcell,.scell{display:inline-grid;place-items:center;width:34px;height:26px;border-radius:5px;font-size:12px;font-weight:700}
+    .wcell{background:#2d4a73;border:1px solid #5aa9ff} .scell{background:#2d6a57;border:1px solid #7ee0b8}
+  </style>
+</section>
+
+<!-- 7 写出 -->
+<section class="slide" data-title="写出">
+  <div class="kicker">05 · 步骤 ④</div>
+  <h2>WeightCopyOut：写到 workspace（GM）</h2>
+  <div class="card">
+    <pre><span class="cm">// common.h</span>
+LocalTensor&lt;xType&gt; weightOutput = weightOutputQueue_.<span class="fn">AllocTensor</span>&lt;xType&gt;();
+<span class="kw">if constexpr</span> (IsSameType&lt;xType, bfloat16_t&gt;.value) {
+    <span class="fn">Cast</span>(weightOutput, weight32, RoundMode::<span class="hl">CAST_RINT</span>, weight32.<span class="fn">GetSize</span>());  <span class="cm">// fp32 → BF16，四舍五入到最近</span>
+} <span class="kw">else</span> {
+    <span class="fn">DataCopy</span>(weightOutput, weight16, weight16.<span class="fn">GetSize</span>());     <span class="cm">// fp16：直接拷</span>
+}
+weightOutputQueue_.<span class="fn">EnQue</span>(weightOutput);
+weightOutput = weightOutputQueue_.<span class="fn">DeQue</span>&lt;xType&gt;();
+
+uint64_t wDstOffset = weightCacheIdx_ * weightCacheSizeAlign_;   <span class="cm">// 三块轮转里的哪一块（第八课）</span>
+copyoutParams.dstStride = (kCacheAlignSize_ - vecSingleK) * ...;  <span class="cm">// 写回时每行之间留空隙</span>
+<span class="fn">DataCopyPad</span>(weightCache_[wDstOffset], weightOutput, copyoutParams);   <span class="cm">// MTE3：UB → GM</span>
+weightOutputQueue_.<span class="fn">FreeTensor</span>(weightOutput);</pre>
+    <div class="grid two">
+      <div class="card"><b>绕 GM 的那一步</b><div class="muted">第七课说的“UB 不能直接到 L1”就在这一行：先写到 <code>weightCache_</code>（workspace，在 GM 里），Cube 再从 GM 读进 L1。</div></div>
+      <div class="card"><b>CAST_RINT</b><div class="muted">从 fp32 转回 BF16 时“四舍五入到最近的偶数”，尽量少丢精度。</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 小结 -->
+<section class="slide" data-title="小结">
+  <div class="kicker">06 · 串起来</div>
+  <h2>把 Vector 这一侧完整走一遍</h2>
+  <div class="card">
+    <table>
+      <tr><th>步骤</th><th>代码</th><th>谁在干活</th><th>从哪到哪</th></tr>
+      <tr><td>① 搬 scale/offset</td><td><code>DataCopyPad(scaleInput, scaleGlobal_…)</code></td><td>MTE2</td><td>GM → UB</td></tr>
+      <tr><td>② 搬权重</td><td><code>DataCopyPad(originWeight, wGlobal_…)</code></td><td>MTE2</td><td>GM → UB（INT4）</td></tr>
+      <tr><td>② 转 16 位</td><td><code>Cast(weight16, originWeight, …)</code></td><td>Vector</td><td>UB → UB</td></tr>
+      <tr><td>③ 反量化</td><td><code>Add(…offset…)</code> 然后 <code>Mul(…scale…)</code></td><td>Vector</td><td>UB → UB</td></tr>
+      <tr><td>③ 同步</td><td><code>CrossCoreSetFlag&lt;SYNC_MODE2, PIPE_MTE3&gt;</code></td><td>flag</td><td>通知 Cube</td></tr>
+      <tr><td>④ 写出</td><td><code>DataCopyPad(weightCache_[…], weightOutput, …)</code></td><td>MTE3</td><td>UB → GM（workspace）</td></tr>
+    </table>
+    <div class="callout">到这里 Vector 的活就干完了。下一课看 Cube 这一侧：怎么用 flag 等到这块数据，从 workspace 读进 L1，做矩阵乘，再和 Vector 流水衔接。</div>
+  </div>
+</section>
+
+<!-- 9 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 把 INT4 权重从 GM 搬进 UB 的函数是哪个？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q1" value="A"> A. <code>WeightCopyOut</code></label>
+      <label><input type="radio" name="q1" value="B"> B. <code>WeightCopyInAndCast</code></label>
+      <label><input type="radio" name="q1" value="C"> C. <code>AntiQuantCompute</code></label>
+      <label><input type="radio" name="q1" value="D"> D. <code>NotifyCube</code></label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. <code>Cast(weight16, originWeight, RoundMode::CAST_NONE, …)</code> 把 INT4 转成了什么类型？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q2" value="A"> A. fp32</label>
+      <label><input type="radio" name="q2" value="B"> B. half（fp16）</label>
+      <label><input type="radio" name="q2" value="C"> C. int8</label>
+      <label><input type="radio" name="q2" value="D"> D. bfloat16</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 反量化的计算顺序是？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. 先乘 scale，再加 offset</label>
+      <label><input type="radio" name="q3" value="B"> B. 先加 offset，再乘 scale</label>
+      <label><input type="radio" name="q3" value="C"> C. 只乘 scale</label>
+      <label><input type="radio" name="q3" value="D"> D. 只加 offset</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. w = −2，offset = −1，scale = 0.5，反量化后的值是多少？</div>
+    <input type="text" id="q4" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. <code>DataCopyPad(weightCache_[wDstOffset], weightOutput, copyoutParams)</code> 这一行是哪条流水线、往哪个方向？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. MTE2，GM → UB</label>
+      <label><input type="radio" name="q5" value="B"> B. MTE3，UB → GM</label>
+      <label><input type="radio" name="q5" value="C"> C. Fixpipe，L0C → GM</label>
+      <label><input type="radio" name="q5" value="D"> D. MTE1，L1 → L0</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">6. 反量化后的权重为什么要写到 workspace（GM），而不是直接给 Cube 用？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q6" value="A"> A. A2/A3 上没有 UB → L1 的直路，Cube 只能从 GM 读进 L1</label>
+      <label><input type="radio" name="q6" value="B"> B. workspace 比 UB 快</label>
+      <label><input type="radio" name="q6" value="C"> C. 为了备份</label>
+      <label><input type="radio" name="q6" value="D"> D. 因为 UB 装不下</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">7. <code>repeatParamsK.src1BlkStride = 0</code> 是什么意思？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q7" value="A"> A. scale 不参与运算</label>
+      <label><input type="radio" name="q7" value="B"> B. 读 scale 的地址不往前走，同一个 scale 连着用，一次向量指令完成一组权重的乘 scale</label>
+      <label><input type="radio" name="q7" value="C"> C. 权重按块读取</label>
+      <label><input type="radio" name="q7" value="D"> D. 偏移量为 0，不加 offset</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">8. 用你自己的话，把 Vector 核处理一块权重的四步按顺序说一遍，每步说出“谁在干活、数据从哪到哪”。</div>
+    <textarea id="q8" placeholder="提示：搬参数 → 搬权重并转 16 位 → 反量化 → 写出，每步带上 MTE2 / Vector / MTE3 和方向…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')),cur=0,dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  var S4=[
+    '<b>① 搬参数</b>（<code>CopyInAntiquantParams</code>）：把这块权重对应的 scale 和 offset 从 GM 搬进 UB。<b>MTE2</b>，GM → UB。per-channel 时每换一行 n 搬一次，per-group 时每换一块 k 搬一次。',
+    '<b>② 搬权重并转 16 位</b>（<code>WeightCopyInAndCast</code>）：<b>MTE2</b> 把 INT4 权重从 GM 搬进 UB，<b>Vector</b> 用 <code>Cast</code> 把它转成 half，BF16 时再转 fp32。',
+    '<b>③ 反量化</b>（<code>AntiQuantCompute</code>）：<b>Vector</b> 先 <code>Add</code> offset、再 <code>Mul</code> scale，中间插 <code>PipeBarrier&lt;PIPE_V&gt;</code> 保证加完再乘。',
+    '<b>④ 写出</b>（<code>WeightCopyOut</code>）：转回输出类型后，<b>MTE3</b> 用 <code>DataCopyPad</code> 把结果从 UB 写到 workspace（GM）。之后 Cube 会从这里读。'
+  ];
+  document.querySelectorAll('.s4').forEach(function(el){
+    el.onclick=function(){
+      document.querySelectorAll('.s4').forEach(function(x){x.classList.remove('on');});
+      el.classList.add('on');
+      document.getElementById('s4info').innerHTML=S4[+el.getAttribute('data-i')];
+    };
+  });
+  document.querySelector('.s4').click();
+
+  var instant={};
+  document.querySelectorAll('.quiz[data-answer]').forEach(function(q){
+    var input=q.querySelector('input[type=text]'),btn=q.querySelector('button'),fb=q.querySelector('.fb');
+    function check(){var ok=String(input.value).trim().replace(/[−]/,'-')==='-1.5';fb.className='fb '+(ok?'ok':'no');fb.textContent=ok?'答对了：(-2 - 1) × 0.5 = -1.5。':'再想想：(w + offset) × scale。';instant[q.id]={given:input.value,correct:ok};}
+    btn.onclick=check;input.addEventListener('keydown',function(e){if(e.key==='Enter')check();});
+  });
+
+  function v(n){var r=document.querySelector('input[name='+n+']:checked');return r?r.value:'';}
+  document.getElementById('submitBtn').onclick=function(){
+    var q4=document.getElementById('q4').value.trim();
+    var payload={lesson:'算子实战：Vector 核的反量化',lessonId:'979791d0-6c5d-464b-b3dc-0fb93f2c328b',items:[
+      {id:'q1',type:'determinate',topic:'搬 INT4 权重进 UB 的函数',expected:'B',actual:v('q1'),correct:v('q1')==='B'},
+      {id:'q2',type:'determinate',topic:'Cast 把 INT4 转成什么',expected:'B',actual:v('q2'),correct:v('q2')==='B'},
+      {id:'q3',type:'determinate',topic:'反量化的计算顺序',expected:'B',actual:v('q3'),correct:v('q3')==='B'},
+      {id:'q4',type:'determinate',topic:'反量化数值计算',expected:'-1.5',actual:q4,correct:q4.replace(/[−−\s]/g,'-')==='-1.5'||parseFloat(q4)===-1.5},
+      {id:'q5',type:'determinate',topic:'写出那一行的流水线与方向',expected:'B',actual:v('q5'),correct:v('q5')==='B'},
+      {id:'q6',type:'determinate',topic:'写回 workspace 的原因',expected:'A',actual:v('q6'),correct:v('q6')==='A'},
+      {id:'q7',type:'determinate',topic:'src1BlkStride=0 的含义',expected:'B',actual:v('q7'),correct:v('q7')==='B'},
+      {id:'q8',type:'subjective',topic:'用自己的话说 Vector 四步',actual:document.getElementById('q8').value.trim()}
+    ],instantResults:instant};
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.className='fb ok';msg.textContent='已提交，等待助教批改。';}catch(e){msg.className='fb no';msg.textContent='提交失败：'+e.message;}}
+    else{msg.className='fb no';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>

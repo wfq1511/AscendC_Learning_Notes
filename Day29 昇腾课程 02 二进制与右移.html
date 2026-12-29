@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二进制与右移：为什么 INT4 的长度要除以 2</title>
+<style>
+  :root{
+    --bg:#0f1420; --card:#171e2e; --card2:#1d2638; --line:#2b3650;
+    --text:#e8ecf4; --muted:#9aa6bb; --accent:#5aa9ff; --accent2:#7ee0b8;
+    --warn:#ffcc66; --bad:#ff8080; --good:#7ee0b8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  .formula{font-size:20px;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;background:var(--card2);margin:12px 0}
+  .formula b{color:var(--accent2)}
+  .bits{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0;align-items:center}
+  .bit{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:16px;background:var(--card2);border:1px solid var(--line);transition:.2s;position:relative}
+  .bit .w{position:absolute;bottom:-20px;font-size:11px;color:var(--muted);font-weight:400}
+  .bit.hi{background:var(--accent);color:#06101f;border-color:var(--accent)}
+  .bit.lo{background:var(--card2);color:var(--muted)}
+  .bit.lost{background:#3a2430;color:var(--bad);border-color:#6b3340;text-decoration:line-through}
+  .bit.new{background:#234035;color:var(--accent2);border-color:#3a6b58}
+  .bitswrap{padding-bottom:24px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seg button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+  .big{font-size:28px;font-weight:700;color:var(--accent2)}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz input[type=text],.quiz input[type=number]{background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:160px}
+  .quiz textarea{width:100%;min-height:96px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .quiz button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)}
+  .fb.no{color:var(--bad)}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)}
+  .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  .byte{display:inline-grid;grid-template-columns:repeat(8,28px);gap:4px;vertical-align:middle;margin:0 6px}
+  .cell{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;font-size:13px;font-weight:700;border:1px solid var(--line)}
+  .cell.a{background:#2d4a73;border-color:#5aa9ff}
+  .cell.b{background:#2d6a57;border-color:#7ee0b8}
+  .cell.dim{background:var(--card2);color:var(--muted)}
+  .arrow{text-align:center;font-size:22px;color:var(--accent);margin:6px 0}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第二课 · 基础铺垫</div>
+  <h1>二进制与右移：为什么 INT4 的长度要除以 2</h1>
+  <div class="card">
+    <p>上一课的最后一题，你写的是“INT4 只占 0.5 字节”。结论对，但中间少了几步。这一课把这条链补完整：</p>
+    <div class="step"><div class="n">1</div><div>数字在芯片里是二进制，每个位是 0 或 1</div></div>
+    <div class="step"><div class="n">2</div><div><code>&gt;&gt;</code> 是右移：整体往右挪一位，数值减半</div></div>
+    <div class="step"><div class="n">3</div><div>两个 INT4 打包进 1 字节，长度按字节计，所以字节数减半</div></div>
+    <div class="step"><div class="n">4</div><div>代码用 <code>&gt;&gt; 1</code> 代替除以 2，只是写法不同</div></div>
+    <pre>originWeightSize = originWeightSize &gt;&gt; 1;   // 等价于 originWeightSize / 2</pre>
+  </div>
+  <p class="muted">学完这一课，你应该能用两三句话把第 5 题重新答一遍。</p>
+</section>
+
+<!-- 2 二进制 -->
+<section class="slide" data-title="二进制">
+  <div class="kicker">01 · 二进制</div>
+  <h2>一个数在芯片里长什么样</h2>
+  <div class="card">
+    <p>我们平时写的 12 是十进制（逢十进一）。芯片里用二进制（逢二进一），每一位只有 0 和 1，每往左一位，权重翻倍：</p>
+    <pre>位权：  128  64  32  16   8   4   2   1
+位数：    7   6   5   4   3   2   1   0
+12 =      0   0   0   0   1   1   0   0     (8 + 4 = 12)</pre>
+    <div class="bitswrap">
+      <div class="bits" id="binBits"></div>
+    </div>
+    <div>点亮点位，看数值怎么变：<span id="binVal" class="big">0</span></div>
+  </div>
+  <div class="quiz" data-answer="6">
+    <div class="q">小题：二进制 0110 是十进制的多少？</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+</section>
+
+<!-- 3 右移 -->
+<section class="slide" data-title="右移">
+  <div class="kicker">02 · 右移 &gt;&gt;</div>
+  <h2>右移：所有位往右挪，数值减半</h2>
+  <div class="card">
+    <p><code>x &gt;&gt; 1</code> 把每一位向右挪一格：最右边的位掉出去，左边补 0。因为每一位的权重都是左边的一半，所以整个数除以 2。</p>
+    <pre>12      = 1100
+12 &gt;&gt; 1 = 0110 = 6
+12 &gt;&gt; 2 = 0011 = 3
+12 &gt;&gt; 3 = 0001 = 1</pre>
+    <p class="muted">自己试：输入一个数，选移几位，看哪些位保留、哪位掉出去。</p>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:10px 0">
+      <span class="muted">数</span><input type="number" id="shN" value="12" min="0" max="255" style="background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:100px">
+      <span class="muted">右移</span>
+      <span class="seg" id="shSeg"></span>
+    </div>
+    <div class="bitswrap">
+      <div class="bits" id="shBefore"></div>
+      <div class="arrow">↓ 右移 <span id="shK">1</span> 位</div>
+      <div class="bits" id="shAfter"></div>
+    </div>
+    <div><span id="shNLabel"></span> &gt;&gt; <span id="shK2">1</span> = <span id="shRes" class="big"></span>　<span class="muted" id="shNote"></span></div>
+  </div>
+  <div class="callout">右移 1 位 = 除以 2；右移 2 位 = 除以 4；右移 n 位 = 除以 2ⁿ。反过来，左移 <code>&lt;&lt;</code> 就是乘 2。</div>
+</section>
+
+<!-- 4 奇数与负数 -->
+<section class="slide" data-title="余数去哪了">
+  <div class="kicker">03 · 除不尽的时候</div>
+  <h2>奇数右移：余数直接丢掉</h2>
+  <div class="card">
+    <pre>7 = 0111
+7 &gt;&gt; 1 = 0011 = 3     (不是 3.5，最低位的 1 掉出去，不保留)
+9 &gt;&gt; 1 = 4</pre>
+    <p>对正整数，<code>x &gt;&gt; 1</code> 就是整数除法 <code>x / 2</code>，结果向下取整。没有别的处理，也不会报错。</p>
+  </div>
+  <div class="grid two">
+    <div class="card">
+      <p><b>需要向上取整时</b>，代码用另一套写法，这个内核里的 <code>CeilDiv</code>：</p>
+      <pre>(a + b - 1) / b</pre>
+      <p class="muted">用在需要凑齐对齐的地方，比如把长度补到 32 字节的倍数。</p>
+    </div>
+    <div class="card">
+      <p><b>负数</b>时右移和除法结果不同：</p>
+      <pre>-7 &gt;&gt; 1 = -4   (向下取整)
+-7 /  2 = -3   (向零取整)</pre>
+      <p class="muted">内核里的长度、步长都是非负数，不会碰到。</p>
+    </div>
+  </div>
+  <div class="quiz" data-answer="4">
+    <div class="q">小题：9 &gt;&gt; 1 等于多少？</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+</section>
+
+<!-- 5 INT4 打包 -->
+<section class="slide" data-title="INT4 打包">
+  <div class="kicker">04 · 回到 INT4</div>
+  <h2>两个 INT4 怎么挤进一个字节</h2>
+  <div class="card">
+    <p>一个 INT4 值只占 4 个位，但芯片搬运的最小单位是 1 字节。所以相邻两个 INT4 共用 1 个字节：</p>
+    <div style="text-align:center;margin:14px 0">
+      <div><span class="muted">第 1 个值（高 4 位）</span><span class="byte"><span class="cell a">0</span><span class="cell a">1</span><span class="cell a">1</span><span class="cell a">0</span><span class="cell b">1</span><span class="cell b">0</span><span class="cell b">0</span><span class="cell b">1</span></span><span class="muted">第 2 个值（低 4 位）</span></div>
+      <div class="muted">＝ 1 个字节</div>
+    </div>
+    <p>算子代码填搬运长度时，是按<b>字节</b>填的。它先按“每个值 1 字节”算出一个数，再发现是 INT4，实际只占一半，于是右移 1 位：</p>
+    <pre>copyinParams.blockLen = vecSingleK * sizeof(wType);   // 按每值 1 字节算
+if constexpr (IsSameType&lt;wType, int4b_t&gt;.value) {
+    copyinParams.blockLen = copyinParams.blockLen &gt;&gt; 1;     // 实际只有一半
+    copyinParams.srcStride = copyinParams.srcStride &gt;&gt; 1;
+    copyinParams.dstStride = copyinParams.dstStride &gt;&gt; 1;
+}</pre>
+    <div class="callout">把这条因果说完整，就是上一课第 5 题的满分答案：<b>两个 INT4 打包进 1 字节，而搬运长度以字节计，所以字节数要减半。</b></div>
+  </div>
+  <div class="quiz" data-answer="24576">
+    <div class="q">小题：49,152 个 INT4 值，按“每值 1 字节”算是 49,152 字节；右移 1 位后是多少字节？</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+</section>
+
+<!-- 6 为什么不会出余数 -->
+<section class="slide" data-title="为什么不会有余数">
+  <div class="kicker">05 · 不会有余数</div>
+  <h2>这段代码为什么不怕除不尽</h2>
+  <div class="card">
+    <p>右移会丢余数，但如果被除数是偶数就没事。这个内核保证了这一点：INT4 的最内一轴按 <b>64 个元素</b>向上取整。</p>
+    <pre>if constexpr (IsSameType&lt;wType, int4b_t&gt;.value) {
+    // int4场景, 内轴shape按照64对齐
+    weightInnerAxisAlignSize_ = ONE_BLK_SIZE * 2;   // 32 × 2 = 64
+}</pre>
+    <p>于是缓冲区元素数一定是：</p>
+    <pre>weightShape = 行数 × CeilDiv(内轴长度, 64) × 64</pre>
+    <div class="step"><div class="n">1</div><div>末尾的 × 64 让整个数是 64 的倍数</div></div>
+    <div class="step"><div class="n">2</div><div>按每值 1 字节算，字节数是 64 的倍数，一定是偶数</div></div>
+    <div class="step"><div class="n">3</div><div><code>&gt;&gt; 1</code> 后是 32 的倍数，精确，没有余数可丢</div></div>
+  </div>
+  <div class="card">
+    <p><b>为什么是 64 而不是 32？</b>前面说过，搬运地址要按 32 字节对齐。INT8 下 32 个元素就是 32 字节；INT4 下两个元素才 1 字节，要凑够 32 字节就得 64 个元素。</p>
+  </div>
+  <div class="quiz" data-answer="64">
+    <div class="q">小题：INT4 场景下，权重内轴按多少个元素对齐？</div>
+    <input type="text" placeholder="填数字"> <button>检查</button>
+    <div class="fb"></div>
+  </div>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+  <p class="muted"><span class="tag sure">确定题</span>有标准答案。<span class="tag open">主观题</span>写下你的理解即可，由助教批改。</p>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 12 &gt;&gt; 2 等于多少？</div>
+    <input type="text" id="q1" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 在算子代码里，INT4 的搬运长度要右移 1 位，真正的原因是哪一项？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q2" value="A"> A. 权重被剪枝掉了一半</label>
+      <label><input type="radio" name="q2" value="B"> B. 两个 INT4 打包进 1 字节，而长度是按字节计的</label>
+      <label><input type="radio" name="q2" value="C"> C. INT4 能表示的数值范围小</label>
+      <label><input type="radio" name="q2" value="D"> D. 为了让地址对齐到 512 字节</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 这段代码右移时为什么不会丢掉有效数据？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. 右移运算符会自动四舍五入</label>
+      <label><input type="radio" name="q3" value="B"> B. 内轴按 64 个元素对齐，字节数一定是 64 的倍数，右移 1 位后没有余数</label>
+      <label><input type="radio" name="q3" value="C"> C. 丢掉的只是符号位</label>
+      <label><input type="radio" name="q3" value="D"> D. 代码里先检查了奇数的情况</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 9 &gt;&gt; 1 等于多少？</div>
+    <input type="text" id="q4" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">5. 重新回答上一课的第 5 题：用两三句话解释「为什么 INT4 数据在算子代码里搬运时，长度要除以 2」。</div>
+    <textarea id="q5" placeholder="提示：从「每个值占几位」「两个值怎么放」「长度按什么单位计」三步说…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var cur = 0, dots = document.getElementById('dots');
+  slides.forEach(function(s,i){
+    var d=document.createElement('span'); d.className='dot'+(i===0?' on':''); d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');
+    d.onclick=function(){go(i);}; dots.appendChild(d);
+  });
+  function go(i){
+    cur=Math.max(0,Math.min(slides.length-1,i));
+    slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});
+    Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});
+    document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;
+    document.getElementById('prevBtn').disabled=cur===0;
+    document.getElementById('nextBtn').disabled=cur===slides.length-1;
+    window.scrollTo(0,0);
+  }
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};
+  document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){
+    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.key==='ArrowRight') go(cur+1); if(e.key==='ArrowLeft') go(cur-1);
+  });
+  go(0);
+
+  function mkBits(box, n, cls, labels){
+    box.innerHTML=''; var els=[];
+    for(var i=0;i<n;i++){
+      var el=document.createElement('div'); el.className=cls; el.textContent='0';
+      if(labels){ var w=document.createElement('span'); w.className='w'; w.textContent=String(Math.pow(2,n-1-i)); el.appendChild(w); }
+      box.appendChild(el); els.push(el);
+    }
+    return els;
+  }
+  function setBits(els,v){ for(var i=0;i<els.length;i++){ var on=((v>>(els.length-1-i))&1)===1; els[i].textContent=on?'1':'0'; els[i].className=els[i].className.replace(/\b(hi|lo|lost|new)\b/g,'').trim()+' '+(on?'hi':'lo'); } }
+
+  /* 二进制演示 */
+  var bState=0, bEls=mkBits(document.getElementById('binBits'),8,'bit lo',true);
+  bEls.forEach(function(el,i){
+    el.onclick=function(){ bState^=(1<<(7-i)); renderBin(); };
+  });
+  function renderBin(){
+    for(var i=0;i<8;i++){ var on=((bState>>(7-i))&1)===1; bEls[i].firstChild.nodeValue=on?'1':'0';
+      bEls[i].className='bit '+(on?'hi':'lo'); }
+    document.getElementById('binVal').textContent=bState;
+  }
+  bState=12; renderBin();
+
+  /* 右移演示 */
+  var shK=1, shSeg=document.getElementById('shSeg');
+  [1,2,3].forEach(function(k){
+    var b=document.createElement('button'); b.textContent=k+' 位';
+    b.onclick=function(){ shK=k; Array.prototype.forEach.call(shSeg.children,function(x){x.classList.remove('on');}); b.classList.add('on'); renderShift(); };
+    shSeg.appendChild(b);
+  });
+  function drawRow(box, v, bits, k){
+    box.innerHTML='';
+    for(var i=0;i<8;i++){
+      var bitPos=7-i, on=((v>>bitPos)&1)===1;
+      var el=document.createElement('div');
+      el.textContent=on?'1':'0';
+      var isLost = box.id==='shBefore' && bitPos<k;
+      var isNew  = box.id==='shAfter'  && bitPos>=(8-k);
+      el.className='bit '+(isLost?'lost':isNew?'new':(on?'hi':'lo'));
+      box.appendChild(el);
+    }
+  }
+  var before=mkBits(document.getElementById('shBefore'),8,'bit lo',true);
+  var after =mkBits(document.getElementById('shAfter'),8,'bit lo',false);
+  function renderShift(){
+    var n=+document.getElementById('shN').value||0;
+    var res=n>>shK;
+    drawRow(document.getElementById('shBefore'),n,8,shK);
+    drawRow(document.getElementById('shAfter'),res,8,shK);
+    document.getElementById('shK').textContent=shK;
+    document.getElementById('shK2').textContent=shK;
+    document.getElementById('shNLabel').textContent=n;
+    document.getElementById('shRes').textContent=res;
+    var lost=n & ((1<<shK)-1);
+    document.getElementById('shNote').textContent = lost ? ('（最低 '+shK+' 位掉出去，丢了 '+lost+'，不保留）') : '（低位全是 0，没有数据丢失）';
+  }
+  document.getElementById('shN').oninput=renderShift;
+  shSeg.children[0].classList.add('on'); renderShift();
+
+  /* 即时小题 */
+  function norm(s){return String(s==null?'':s).replace(/[\s,，]/g,'');}
+  var instant={};
+  document.querySelectorAll('.quiz[data-answer]').forEach(function(q){
+    var input=q.querySelector('input'), btn=q.querySelector('button'), fb=q.querySelector('.fb');
+    function check(){
+      var ok=norm(input.value)===norm(q.getAttribute('data-answer'));
+      fb.className='fb '+(ok?'ok':'no');
+      fb.textContent = ok?'答对了。':'还不对，再算一遍。';
+      instant['p'+q.querySelector('.q').textContent.slice(0,10)]={given:input.value,correct:ok};
+    }
+    btn.onclick=check; input.addEventListener('keydown',function(e){if(e.key==='Enter')check();});
+  });
+
+  /* 提交 */
+  document.getElementById('submitBtn').onclick=function(){
+    var q2=(document.querySelector('input[name=q2]:checked')||{}).value||'';
+    var q3=(document.querySelector('input[name=q3]:checked')||{}).value||'';
+    var payload={
+      lesson:'二进制与右移：为什么 INT4 的长度要除以 2',
+      lessonId:'b54d5028-67ba-40e1-ab84-64e39f9191fb',
+      items:[
+        {id:'q1',type:'determinate',topic:'12 >> 2 的结果',expected:'3',actual:document.getElementById('q1').value.trim(),correct:norm(document.getElementById('q1').value)==='3'},
+        {id:'q2',type:'determinate',topic:'INT4 搬运长度右移 1 位的真正原因',expected:'B',actual:q2,correct:q2==='B'},
+        {id:'q3',type:'determinate',topic:'右移时为何不丢有效数据',expected:'B',actual:q3,correct:q3==='B'},
+        {id:'q4',type:'determinate',topic:'9 >> 1 的结果',expected:'4',actual:document.getElementById('q4').value.trim(),correct:norm(document.getElementById('q4').value)==='4'},
+        {id:'q5',type:'subjective',topic:'重新解释 INT4 搬运长度为何除以 2',actual:document.getElementById('q5').value.trim()}
+      ],
+      instantResults:instant
+    };
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS && typeof window.DVS.submit==='function'){
+      try{ window.DVS.submit(payload); msg.className='fb ok'; msg.textContent='已提交，等待助教批改。'; }
+      catch(e){ msg.className='fb no'; msg.textContent='提交失败：'+e.message; }
+    }else{ msg.className='fb no'; msg.textContent='当前是只读预览，没有提交通道。'; }
+  };
+})();
+</script>
+</body>
+</html>

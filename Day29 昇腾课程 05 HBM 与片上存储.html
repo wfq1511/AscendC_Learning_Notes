@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HBM 与片上存储：GM、L2、L1、L0、UB</title>
+<style>
+  :root{--bg:#0f1420;--card:#171e2e;--card2:#1d2638;--line:#2b3650;--text:#e8ecf4;--muted:#9aa6bb;--accent:#5aa9ff;--accent2:#7ee0b8;--warn:#ffcc66;--bad:#ff8080;--good:#7ee0b8}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+  .deck{max-width:960px;margin:0 auto;padding:20px 20px 90px}
+  .slide{display:none;animation:fade .25s ease}
+  .slide.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:30px;margin:0 0 12px}
+  h2{font-size:24px;margin:0 0 12px}
+  p{margin:8px 0}
+  .muted{color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+  .grid{display:grid;gap:12px}
+  .two{grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  code,pre{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#0b0f18;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:auto;font-size:14px;margin:10px 0}
+  code{background:#0b0f18;padding:2px 6px;border-radius:6px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .seg button{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#06101f;border-color:var(--accent);font-weight:700}
+  .big{font-size:28px;font-weight:700;color:var(--accent2)}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:rgba(15,20,32,.94);border-top:1px solid var(--line);padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .nav button{background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:9px 18px;font-size:15px;font-weight:700;cursor:pointer}
+  .nav button.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .nav button:disabled{opacity:.4;cursor:not-allowed}
+  .dots{display:flex;gap:6px;flex-wrap:wrap}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line)}
+  .dot.on{background:var(--accent)}
+  .pager{color:var(--muted);font-size:13px;min-width:56px;text-align:center}
+  .quiz{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0;background:var(--card2)}
+  .quiz .q{font-weight:600;margin-bottom:8px}
+  .quiz input[type=text],.quiz input[type=number]{background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:160px}
+  .quiz textarea{width:100%;min-height:96px;background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;font-family:inherit;resize:vertical}
+  .quiz button{background:var(--accent);color:#06101f;border:none;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer;margin-top:8px}
+  .fb{margin-top:8px;font-size:14px;min-height:22px}
+  .fb.ok{color:var(--good)} .fb.no{color:var(--bad)}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-right:6px}
+  .tag.sure{color:var(--accent);border-color:var(--accent)} .tag.open{color:var(--accent2);border-color:var(--accent2)}
+  .step{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .step:last-child{border-bottom:none}
+  .step .n{width:22px;height:22px;border-radius:50%;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;color:var(--muted);flex:none}
+  .callout{border-left:4px solid var(--warn);background:var(--card2);padding:10px 14px;border-radius:8px;margin:12px 0}
+  /* 金字塔 */
+  .pyr{display:flex;flex-direction:column;align-items:center;gap:6px;margin:16px 0}
+  .lvl{color:#06101f;font-weight:700;text-align:center;border-radius:10px;padding:12px 10px;width:100%;cursor:pointer;border:2px solid transparent;transition:.2s}
+  .lvl.on{border-color:var(--warn)}
+  .lvl small{display:block;font-weight:400;font-size:12px}
+  .l0{width:34%;background:#7ee0b8} .ub{width:34%;background:#8fd3ff}
+  .l1{width:50%;background:#5aa9ff} .l2{width:70%;background:#f0c060} .hbm{width:92%;background:#f09060}
+  .row{display:flex;gap:8px;justify-content:center}
+  .detail{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:var(--card2);min-height:76px}
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 封面 -->
+<section class="slide" data-title="开场">
+  <div class="kicker">第五课 · 存储层级</div>
+  <h1>HBM 与片上存储：GM、L2、L1、L0、UB</h1>
+  <div class="card">
+    <p>前面反复出现 UB、L1、L0、HBM 这些名字，这一课把它们排成一座金字塔，讲清三件事：</p>
+    <div class="grid two">
+      <div class="card"><b>1. 一共几层，各在哪</b><div class="muted">越靠上越小越快，越靠下越大越慢</div></div>
+      <div class="card"><b>2. 每层多大、谁在用</b><div class="muted">每核私有的 UB/L1/L0，整颗裸片共用的 L2 和 HBM</div></div>
+      <div class="card"><b>3. 代码里的名字</b><div class="muted">GM 就是 HBM，LocalTensor 在 UB 里</div></div>
+      <div class="card"><b>4. 一条优化原则</b><div class="muted">能留在上层，就不往下搬</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 金字塔 -->
+<section class="slide" data-title="金字塔">
+  <div class="kicker">01 · 五层存储</div>
+  <h2>点每一层，看它在哪、多大、谁在用</h2>
+  <div class="card">
+    <div class="pyr">
+      <div class="row" style="width:100%">
+        <div class="lvl l0" data-l="l0" style="width:17%">L0A/L0B<small>Cube 的输入</small></div>
+        <div class="lvl ub" data-l="ub" style="width:17%">UB<small>Vector 的工作区</small></div>
+      </div>
+      <div class="lvl l1" data-l="l1">L1<small>Cube 的输入缓冲</small></div>
+      <div class="lvl l2" data-l="l2">L2<small>整颗裸片共用的缓存</small></div>
+      <div class="lvl hbm" data-l="hbm">HBM（GM）<small>显存</small></div>
+    </div>
+    <p class="muted" style="text-align:center">↑ 越靠上：容量越小、速度越快、越靠近计算单元　　↓ 越靠下：容量越大、速度越慢</p>
+    <div class="detail" id="detail">点上面任意一层查看说明。</div>
+  </div>
+</section>
+
+<!-- 3 每层详情 -->
+<section class="slide" data-title="容量与归属">
+  <div class="kicker">02 · 容量与归属</div>
+  <h2>每层多大，归谁</h2>
+  <table>
+    <tr><th>层</th><th>位置</th><th>容量（A2 / A3）</th><th>归谁用</th></tr>
+    <tr><td>L0A / L0B</td><td>AI Core 内</td><td class="num">各 64 KB，每个 Cube 核</td><td>矩阵乘的两个输入</td></tr>
+    <tr><td>L0C</td><td>AI Core 内</td><td class="num">128 KB，每个 Cube 核</td><td>矩阵乘的累加结果</td></tr>
+    <tr><td>UB</td><td>AI Core 内</td><td class="num">192 KB，每个 Vector 核</td><td>逐元素运算的工作区</td></tr>
+    <tr><td>L1</td><td>AI Core 内</td><td class="num">512 KB，每个 Cube 核</td><td>Cube 的输入缓冲</td></tr>
+    <tr><td>L2</td><td>整颗裸片</td><td class="num">A3 每颗裸片约 64 MB</td><td>整颗裸片的核共用</td></tr>
+    <tr><td>HBM（GM）</td><td>芯片旁</td><td class="num">A2 32/64 GB，A3 合计 128 GB</td><td>整颗裸片共用，不跨裸片</td></tr>
+  </table>
+  <div class="callout">L0、UB、L1 是<b>每个核自己私有</b>的小仓库，别的核看不到；L2 和 HBM 是整颗裸片共用的。上一课说“数据尽量留在本裸片”，就是因为 L2 和 HBM 都不跨裸片。</div>
+</section>
+
+<!-- 4 速度 -->
+<section class="slide" data-title="为什么要少搬">
+  <div class="kicker">03 · 为什么要少搬</div>
+  <h2>每往下走一层，都更慢</h2>
+  <div class="card">
+    <p>数据从 HBM 搬到 UB，再交给 Vector 去算，搬运的时间常常比计算本身还长。所以算子优化的第一条原则是：</p>
+    <div class="formula" style="font-size:20px;text-align:center;padding:14px;border:1px dashed var(--line);border-radius:12px;background:var(--card2)"><b style="color:var(--accent2)">能留在上层，就不往下搬。</b></div>
+    <div class="step"><div class="n">1</div><div>一批数据搬进 UB 后，尽量把所有逐元素的运算都在 UB 里做完再写回去。</div></div>
+    <div class="step"><div class="n">2</div><div>矩阵乘的输入先放到 L1，反复从中取小块到 L0，而不是每次都回 HBM 拿。</div></div>
+    <div class="step"><div class="n">3</div><div>反量化那个算子里，权重被搬了两遍（HBM→UB→HBM→L1），这正是它慢的主要原因。</div></div>
+  </div>
+  <div class="callout">反过来看“数据在金字塔里走了多远”，是判断一个算子快不快的第一个问题：走过的层数越少，搬得越少。</div>
+</section>
+
+<!-- 5 代码里的名字 -->
+<section class="slide" data-title="代码里的名字">
+  <div class="kicker">04 · 代码里的名字</div>
+  <h2>这些层在算子代码里叫什么</h2>
+  <div class="card">
+    <pre>GlobalTensor&lt;wType&gt; wGlobal_;        // 在 HBM（GM）里：输入、权重、输出
+LocalTensor&lt;wType&gt; originWeight;    // 在 UB 里：搬进来的数据
+pipe_-&gt;InitBuffer(originWeightQueue_, ...);   // 给 UB 分一块地方
+weightCache_.SetGlobalBuffer(workspace);        // workspace 也在 GM 里
+
+MatmulImpl&lt;...&gt; mmObj;              // L1、L0 由它内部使用，代码里不直接出现</pre>
+    <div class="grid two">
+      <div class="card"><p><b><code>GM</code></b> 是 Global Memory，就是 HBM。以 <code>GlobalTensor</code> 开头的变量都指向这里。</p></div>
+      <div class="card"><p><b><code>LocalTensor</code></b> 是片上的数据，在 Vector 核里就是 UB 里的东西。</p></div>
+    </div>
+    <p class="muted">L1、L0 在 AscendC 里被矩阵乘接口封装在内部，普通算子代码看不到它们的名字，只在手写 Cube 内核或性能工具里出现。</p>
+  </div>
+</section>
+
+<!-- 6 算一算 -->
+<section class="slide" data-title="算一算">
+  <div class="kicker">05 · 算一算放不放得下</div>
+  <h2>一块数据能不能整个放进 UB</h2>
+  <div class="card">
+    <p>UB 每个核只有 192 KB = 196,608 字节。输入行列数，看一块 BF16 数据（每元素 2 字节）放不放得下：</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0">
+      <span class="muted">行数</span><input type="number" id="rows" value="128" min="1" style="background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:110px">
+      <span class="muted">列数</span><input type="number" id="cols" value="128" min="1" style="background:#0b0f18;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;width:110px">
+      <span class="muted">每元素字节</span>
+      <span class="seg" id="bseg"></span>
+    </div>
+    <div>字节数：<span id="bytes" class="big"></span>　UB 196,608 字节的<span id="pct" class="big"></span></div>
+    <div id="verdict" style="font-size:18px;font-weight:700;margin-top:8px"></div>
+    <p class="muted">试着输入 1024 × 1024：放不下，所以要切块，一块一块地搬。这就是算子里到处在“分块”的原因。</p>
+  </div>
+</section>
+
+<!-- 7 结束页 -->
+<section class="slide" data-title="随堂小题">
+  <div class="kicker">随堂小题</div>
+  <h2>做几道题，看看掌握了没有</h2>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">1. 每个 Vector 核的 UB 有多大？（填数字，单位 KB）</div>
+    <input type="text" id="q1" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">2. 每个 Cube 核的 L1 有多大？（填数字，单位 KB）</div>
+    <input type="text" id="q2" placeholder="填数字">
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">3. 代码里的 GM 指的是哪一层？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q3" value="A"> A. UB</label>
+      <label><input type="radio" name="q3" value="B"> B. L1</label>
+      <label><input type="radio" name="q3" value="C"> C. HBM 显存</label>
+      <label><input type="radio" name="q3" value="D"> D. L2</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">4. 下面哪些是每个核私有、别的核看不到的？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q4" value="A"> A. L2 和 HBM</label>
+      <label><input type="radio" name="q4" value="B"> B. UB、L1、L0</label>
+      <label><input type="radio" name="q4" value="C"> C. 只有 HBM</label>
+      <label><input type="radio" name="q4" value="D"> D. 全部都是私有的</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag sure">确定题</span>
+    <div class="q">5. 一块 [128, 128] 的 BF16 数据，能不能整个放进一个 Vector 核的 UB？</div>
+    <div style="display:grid;gap:6px;margin-top:6px">
+      <label><input type="radio" name="q5" value="A"> A. 能，占 32 KB，远小于 192 KB</label>
+      <label><input type="radio" name="q5" value="B"> B. 不能，刚好超出</label>
+      <label><input type="radio" name="q5" value="C"> C. 能，但会占满整个 UB</label>
+    </div>
+  </div>
+
+  <div class="quiz">
+    <span class="tag open">主观题</span>
+    <div class="q">6. 用你自己的话说说“能留在上层就不往下搬”是什么意思，为什么。</div>
+    <textarea id="q6" placeholder="提示：想想搬一次数据要走多远、花多久…"></textarea>
+  </div>
+
+  <div style="text-align:center;margin:18px 0">
+    <button id="submitBtn" style="background:var(--accent);color:#06101f;border:none;border-radius:10px;padding:12px 28px;font-size:16px;font-weight:700;cursor:pointer">提交作答</button>
+    <div id="submitMsg" class="fb"></div>
+  </div>
+</section>
+
+</div>
+
+<div class="nav">
+  <button class="ghost" id="prevBtn">上一页</button>
+  <div class="dots" id="dots"></div>
+  <span class="pager" id="pager"></span>
+  <button id="nextBtn">下一页</button>
+</div>
+
+<script>
+(function(){
+  var slides=Array.prototype.slice.call(document.querySelectorAll('.slide')),cur=0,dots=document.getElementById('dots');
+  slides.forEach(function(s,i){var d=document.createElement('span');d.className='dot'+(i===0?' on':'');d.title=s.getAttribute('data-title')||('第'+(i+1)+'页');d.onclick=function(){go(i);};dots.appendChild(d);});
+  function go(i){cur=Math.max(0,Math.min(slides.length-1,i));slides.forEach(function(s,j){s.classList.toggle('on',j===cur);});Array.prototype.forEach.call(dots.children,function(d,j){d.classList.toggle('on',j===cur);});document.getElementById('pager').textContent=(cur+1)+' / '+slides.length;document.getElementById('prevBtn').disabled=cur===0;document.getElementById('nextBtn').disabled=cur===slides.length-1;window.scrollTo(0,0);}
+  document.getElementById('prevBtn').onclick=function(){go(cur-1);};document.getElementById('nextBtn').onclick=function(){go(cur+1);};
+  document.addEventListener('keydown',function(e){if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);});
+  go(0);
+
+  /* 金字塔详情 */
+  var INFO={
+    l0:{t:'L0A / L0B / L0C',d:'AI Core 内部，最快也最小。L0A、L0B 各 64 KB 放矩阵乘的两个输入，L0C 128 KB 放累加结果。只有 Cube 核用。'},
+    ub:{t:'UB（Unified Buffer）',d:'AI Core 内部，192 KB，每个 Vector 核一个。逐元素的加、乘、类型转换都在这里做。前面讲的反量化就在 UB 里。'},
+    l1:{t:'L1（cbuf）',d:'AI Core 内部，512 KB，每个 Cube 核一个。从 HBM 搬来的矩阵块先放在这里，再一小块一小块送进 L0。'},
+    l2:{t:'L2',d:'整颗裸片共用的高速缓存，A3 每颗裸片约 64 MB。所有核共用，但不跨裸片。'},
+    hbm:{t:'HBM = GM',d:'显存，A2 32 或 64 GB，A3 两颗合计 128 GB。权重、输入输出、workspace 都在它里面。代码里的 GlobalTensor 指的就是这里。'}
+  };
+  document.querySelectorAll('.lvl').forEach(function(el){
+    el.onclick=function(){
+      document.querySelectorAll('.lvl').forEach(function(x){x.classList.remove('on');});
+      el.classList.add('on');
+      var k=INFO[el.getAttribute('data-l')];
+      document.getElementById('detail').innerHTML='<b>'+k.t+'</b><br>'+k.d;
+    };
+  });
+  document.querySelector('.lvl.hbm').click();
+
+  /* 容量计算 */
+  var BYTES=[{n:'INT8',b:1},{n:'FP16 / BF16',b:2},{n:'FP32',b:4}];
+  var bsel=1,bseg=document.getElementById('bseg');
+  BYTES.forEach(function(t,i){var b=document.createElement('button');b.textContent=t.n;b.onclick=function(){bsel=i;Array.prototype.forEach.call(bseg.children,function(x){x.classList.remove('on');});b.classList.add('on');calc();};bseg.appendChild(b);});
+  function fmt(n){return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+  function calc(){
+    var r=+document.getElementById('rows').value||0,c=+document.getElementById('cols').value||0;
+    var bytes=r*c*BYTES[bsel].b;
+    document.getElementById('bytes').textContent=fmt(bytes);
+    var pct=bytes/196608*100;
+    document.getElementById('pct').textContent=pct.toFixed(1)+'%';
+    var v=document.getElementById('verdict');
+    if(bytes<=196608){ v.style.color='var(--good)'; v.textContent='放得下（还剩 '+fmt(196608-bytes)+' 字节）'; }
+    else{ v.style.color='var(--bad)'; v.textContent='放不下，是 UB 的 '+(bytes/196608).toFixed(1)+' 倍，必须切块'; }
+  }
+  document.getElementById('rows').oninput=calc; document.getElementById('cols').oninput=calc;
+  bseg.children[bsel].classList.add('on'); calc();
+
+  function norm(s){return String(s==null?'':s).replace(/[\s,，]/g,'');}
+  document.getElementById('submitBtn').onclick=function(){
+    var q3=(document.querySelector('input[name=q3]:checked')||{}).value||'';
+    var q4=(document.querySelector('input[name=q4]:checked')||{}).value||'';
+    var q5=(document.querySelector('input[name=q5]:checked')||{}).value||'';
+    var v1=norm(document.getElementById('q1').value),v2=norm(document.getElementById('q2').value);
+    var payload={lesson:'HBM 与片上存储：GM、L2、L1、L0、UB',lessonId:'a5146fc5-1140-4c5e-8949-43346bbd4f75',items:[
+      {id:'q1',type:'determinate',topic:'每个 Vector 核的 UB 容量',expected:'192',actual:v1,correct:v1==='192'},
+      {id:'q2',type:'determinate',topic:'每个 Cube 核的 L1 容量',expected:'512',actual:v2,correct:v2==='512'},
+      {id:'q3',type:'determinate',topic:'GM 对应哪一层',expected:'C',actual:q3,correct:q3==='C'},
+      {id:'q4',type:'determinate',topic:'每核私有的存储',expected:'B',actual:q4,correct:q4==='B'},
+      {id:'q5',type:'determinate',topic:'[128,128] BF16 能否放进 UB',expected:'A',actual:q5,correct:q5==='A'},
+      {id:'q6',type:'subjective',topic:'解释“能留在上层就不往下搬”',actual:document.getElementById('q6').value.trim()}
+    ]};
+    var msg=document.getElementById('submitMsg');
+    if(window.DVS&&typeof window.DVS.submit==='function'){try{window.DVS.submit(payload);msg.className='fb ok';msg.textContent='已提交，等待助教批改。';}catch(e){msg.className='fb no';msg.textContent='提交失败：'+e.message;}}
+    else{msg.className='fb no';msg.textContent='当前是只读预览，没有提交通道。';}
+  };
+})();
+</script>
+</body>
+</html>
